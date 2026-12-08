@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="en-AU">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Colourways · Vibes</title>
+    <meta name="application-name" content="Colourways" />
+    <meta
+      name="description"
+      content="Generate colour palettes from colour-theory harmonies or a photo, copy the codes in any format, preview them on sample designs and save your favourites."
+    />
+    <meta name="keywords" content="colour, design" />
+    <meta name="theme-color" content="#18181b" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" type="image/svg+xml" href="icon.svg" />
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="app.mjs"></script>
+    <script type="module" src="../version.mjs"></script>
+  </head>
+  <body>
+    <header class="toolbar">
+      <h1 class="brand">
+        <img src="icon.svg" alt="" width="22" height="22" />Colourways
+      </h1>
+
+      <div class="group">
+        <button
+          id="generate"
+          class="primary"
+          type="button"
+          title="Generate (Space)"
+        >
+          Generate
+        </button>
+        <label class="field">
+          <span class="visually-hidden">Harmony</span>
+          <select id="method" title="Colour harmony"></select>
+        </label>
+        <label class="icon-button" title="Start from a colour">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="8" />
+            <circle cx="12" cy="12" r="3" class="solid" />
+          </svg>
+          <span class="visually-hidden">Start from a colour</span>
+          <input id="base" type="color" value="#3a7bd5" />
+        </label>
+        <button
+          id="image"
+          class="icon-button"
+          type="button"
+          title="Palette from an image"
+        >
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3" y="5" width="18" height="14" rx="2" />
+            <circle cx="9" cy="10" r="1.6" />
+            <path d="m4 18 5-5 4 4 3-3 4 4" /></svg
+          ><span class="visually-hidden">Palette from an image</span>
+        </button>
+      </div>
+
+      <div class="group" role="group" aria-label="Number of colours">
+        <button
+          id="fewer"
+          class="icon-button"
+          type="button"
+          title="Fewer colours"
+        >
+          −
+        </button>
+        <output id="count" title="Number of colours">5</output>
+        <button
+          id="more"
+          class="icon-button"
+          type="button"
+          title="More colours"
+        >
+          +
+        </button>
+      </div>
+
+      <div class="group">
+        <label class="field">
+          <span class="visually-hidden">Colour code format</span>
+          <select id="format" title="Colour code format"></select>
+        </label>
+        <button id="copy-palette" type="button" title="Copy all codes">
+          Copy<span class="wide-only"> palette</span>
+        </button>
+      </div>
+
+      <div class="group">
+        <button id="undo" class="icon-button" type="button" title="Undo (⌘Z)">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9 14 4 9l5-5" />
+            <path d="M4 9h10a6 6 0 0 1 0 12h-3" /></svg
+          ><span class="visually-hidden">Undo</span>
+        </button>
+        <button id="redo" class="icon-button" type="button" title="Redo (⇧⌘Z)">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m15 14 5-5-5-5" />
+            <path d="M20 9H10a6 6 0 0 0 0 12h3" /></svg
+          ><span class="visually-hidden">Redo</span>
+        </button>
+      </div>
+
+      <div class="group end">
+        <button
+          id="save"
+          class="icon-button"
+          type="button"
+          aria-pressed="false"
+          title="Save palette (S)"
+        >
+          <span aria-hidden="true" class="heart">♡</span
+          ><span class="visually-hidden">Save palette</span>
+        </button>
+        <button
+          id="show-saved"
+          type="button"
+          aria-pressed="false"
+          aria-controls="saved-panel"
+        >
+          Saved
+        </button>
+        <button
+          id="show-visualise"
+          type="button"
+          aria-pressed="false"
+          aria-controls="visualise-panel"
+        >
+          Visualise
+        </button>
+        <button id="export" type="button">Export</button>
+        <button
+          id="fullscreen"
+          class="icon-button"
+          type="button"
+          title="Full screen (F)"
+        >
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" /></svg
+          ><span class="visually-hidden">Full screen</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section id="swatches" class="swatches" aria-label="Palette"></section>
+
+      <aside id="visualise-panel" class="panel" aria-label="Visualise" hidden>
+        <header class="panel-header">
+          <h2>Visualise</h2>
+          <label class="field">
+            <span class="visually-hidden">Category</span>
+            <select id="design-category"></select>
+          </label>
+          <button
+            class="icon-button close"
+            type="button"
+            data-close="visualise"
+            title="Close"
+          >
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 6l12 12M18 6 6 18" /></svg
+            ><span class="visually-hidden">Close</span>
+          </button>
+        </header>
+        <div id="designs" class="designs"></div>
+      </aside>
+
+      <aside id="saved-panel" class="panel" aria-label="Saved palettes" hidden>
+        <header class="panel-header">
+          <h2>Saved</h2>
+          <button
+            class="icon-button close"
+            type="button"
+            data-close="saved"
+            title="Close"
+          >
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 6l12 12M18 6 6 18" /></svg
+            ><span class="visually-hidden">Close</span>
+          </button>
+        </header>
+        <p id="saved-empty" class="hint">
+          Saved palettes appear here. They stay in this browser.
+        </p>
+        <ul id="saved-list" class="saved-list"></ul>
+        <footer class="panel-footer">
+          <button id="backup" type="button">Download backup</button>
+          <label class="button">
+            Import backup
+            <input
+              id="restore"
+              type="file"
+              accept="application/json,.json"
+              hidden
+            />
+          </label>
+        </footer>
+      </aside>
+    </main>
+
+    <button id="exit-fullscreen" class="exit-fullscreen" type="button" hidden>
+      Exit full screen
+    </button>
+
+    <footer class="site-footer">
+      <a href="../">← Vibes</a>
+      <span class="hint keys"
+        >Space generates · click a code to copy · L locks</span
+      >
+      <span><a data-version hidden></a></span>
+    </footer>
+
+    <dialog id="image-dialog" class="dialog">
+      <form method="dialog" class="dialog-body">
+        <header class="dialog-header">
+          <h2>Palette from an image</h2>
+          <button class="icon-button" value="cancel" title="Close">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 6l12 12M18 6 6 18" /></svg
+            ><span class="visually-hidden">Close</span>
+          </button>
+        </header>
+        <label id="dropzone" class="dropzone">
+          <img id="image-preview" alt="" hidden />
+          <span id="drop-hint">Choose, drop or paste an image</span>
+          <input id="image-file" type="file" accept="image/*" />
+        </label>
+        <p class="hint">The image stays on your device.</p>
+        <div id="image-colours" class="strip" aria-label="Colours found"></div>
+        <footer class="dialog-footer">
+          <button id="image-reroll" type="button" disabled>Try again</button>
+          <button id="image-use" class="primary" value="use" disabled>
+            Use these colours
+          </button>
+        </footer>
+      </form>
+    </dialog>
+
+    <dialog id="export-dialog" class="dialog">
+      <form method="dialog" class="dialog-body">
+        <header class="dialog-header">
+          <h2>Export</h2>
+          <button class="icon-button" value="cancel" title="Close">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 6l12 12M18 6 6 18" /></svg
+            ><span class="visually-hidden">Close</span>
+          </button>
+        </header>
+        <div
+          id="export-kinds"
+          class="segmented"
+          role="radiogroup"
+          aria-label="Export format"
+        ></div>
+        <textarea
+          id="export-text"
+          rows="9"
+          readonly
+          spellcheck="false"
+          aria-label="Exported palette"
+        ></textarea>
+        <footer class="dialog-footer">
+          <button id="export-copy" type="button">Copy</button>
+          <button id="export-download" class="primary" type="button">
+            Download
+          </button>
+        </footer>
+      </form>
+    </dialog>
+
+    <template id="swatch-template">
+      <article class="swatch">
+        <div class="tools">
+          <button class="tool lock" type="button" aria-pressed="false">
+            <svg
+              class="icon locked-icon"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+            >
+              <rect x="5" y="11" width="14" height="10" rx="2" class="solid" />
+              <path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg
+            ><svg
+              class="icon unlocked-icon"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+            >
+              <rect x="5" y="11" width="14" height="10" rx="2" />
+              <path d="M8 11V8a4 4 0 0 1 7.5-2" /></svg
+            ><span class="visually-hidden">Lock</span>
+          </button>
+          <label class="tool edit" title="Edit colour">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 20h4L19 9l-4-4L4 16z" />
+              <path d="m13 7 4 4" /></svg
+            ><span class="visually-hidden">Edit colour</span>
+            <input type="color" />
+          </label>
+          <button class="tool copy" type="button" title="Copy code">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="8" y="8" width="12" height="12" rx="2" />
+              <path
+                d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"
+              /></svg
+            ><span class="visually-hidden">Copy code</span>
+          </button>
+          <button class="tool remove" type="button" title="Remove colour">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 6l12 12M18 6 6 18" /></svg
+            ><span class="visually-hidden">Remove colour</span>
+          </button>
+        </div>
+        <button class="code" type="button" title="Copy code"></button>
+      </article>
+    </template>
+
+    <p id="toast" class="toast" role="status" aria-live="polite"></p>
+  </body>
+</html>
