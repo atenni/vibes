@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en-AU">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"
+    />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Daily Dial · Vibes</title>
+    <meta name="application-name" content="Daily Dial" />
+    <meta
+      name="description"
+      content="Count your daily reps by turning a dial. Two exercises, a target for each, a week of history and streaks; it starts fresh every midnight."
+    />
+    <meta name="keywords" content="fitness, tracker" />
+    <meta name="theme-color" content="#0e0f14" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Daily Dial" />
+    <meta
+      name="apple-mobile-web-app-status-bar-style"
+      content="black-translucent"
+    />
+    <link rel="icon" type="image/svg+xml" href="icon.svg" />
+    <link rel="apple-touch-icon" href="icon-180.png" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="app.mjs"></script>
+    <script type="module" src="../version.mjs"></script>
+  </head>
+  <body>
+    <header class="top">
+      <div>
+        <h1>Daily Dial</h1>
+        <p class="date" id="date"></p>
+      </div>
+      <button
+        type="button"
+        class="icon-btn"
+        id="settings-btn"
+        aria-label="Settings"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            d="M4 7h10M18 7h2M4 17h2M10 17h10"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+          />
+          <circle
+            cx="16"
+            cy="7"
+            r="2.4"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+          />
+          <circle
+            cx="8"
+            cy="17"
+            r="2.4"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+          />
+        </svg>
+      </button>
+    </header>
+
+    <main class="dials" id="dials"></main>
+
+    <p class="hint" id="hint">
+      Turn a dial clockwise to add reps, anticlockwise to take them away.
+    </p>
+
+    <div class="toast" id="toast" role="status" aria-live="polite" hidden>
+      <span id="toast-text"></span>
+      <button type="button" id="toast-undo">Undo</button>
+    </div>
+
+    <template id="dial-template">
+      <section class="card">
+        <header class="card-head">
+          <h2 class="name"></h2>
+          <p class="streak" hidden></p>
+        </header>
+
+        <div
+          class="dial"
+          tabindex="0"
+          role="spinbutton"
+          aria-valuemin="0"
+          data-state="idle"
+        >
+          <svg class="face" viewBox="0 0 200 200" aria-hidden="true">
+            <circle class="glow" cx="100" cy="100" r="64" />
+            <g class="bezel">
+              <circle class="bezel-track" cx="100" cy="100" r="91" />
+              <g class="ticks"></g>
+              <g class="knob">
+                <circle class="knob-halo" cx="100" cy="9" r="12" />
+                <circle class="knob-dot" cx="100" cy="9" r="6.5" />
+              </g>
+            </g>
+            <g class="progress" transform="rotate(-90 100 100)">
+              <circle
+                class="ring-track"
+                cx="100"
+                cy="100"
+                r="70"
+                pathLength="1000"
+              />
+              <circle
+                class="ring-solid"
+                cx="100"
+                cy="100"
+                r="70"
+                pathLength="1000"
+              />
+              <circle
+                class="ring-ghost"
+                cx="100"
+                cy="100"
+                r="70"
+                pathLength="1000"
+              />
+            </g>
+          </svg>
+
+          <div class="centre">
+            <div class="at-rest">
+              <span class="emoji"></span>
+              <span class="tally"
+                ><span class="count"></span
+                ><span class="of"> / <span class="target"></span></span
+              ></span>
+            </div>
+            <div class="drafting">
+              <span class="delta"></span>
+              <span class="preview"></span>
+              <span class="actions">
+                <button type="button" class="cancel" aria-label="Cancel">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M7 7l10 10M17 7L7 17" />
+                  </svg>
+                </button>
+                <button type="button" class="save">Save</button>
+              </span>
+            </div>
+          </div>
+          <div class="burst" aria-hidden="true"></div>
+        </div>
+
+        <ol class="week" aria-label="Last seven days"></ol>
+      </section>
+    </template>
+
+    <dialog class="sheet" id="settings" aria-labelledby="settings-title">
+      <form method="dialog" class="sheet-body" id="settings-form">
+        <div class="grabber" aria-hidden="true"></div>
+        <header class="sheet-head">
+          <h2 id="settings-title">Settings</h2>
+          <button type="submit" class="done">Done</button>
+        </header>
+        <div id="settings-dials"></div>
+        <p class="small">
+          Counts are kept on this device for about a year, one total per day.
+          Each day starts at zero at local midnight.
+        </p>
+      </form>
+    </dialog>
+
+    <template id="settings-template">
+      <fieldset class="setting">
+        <legend class="sr-only"></legend>
+        <div class="row">
+          <label class="emoji-field">
+            <span class="sr-only">Emoji</span>
+            <input
+              class="emoji-input"
+              name="emoji"
+              autocomplete="off"
+              enterkeyhint="done"
+            />
+          </label>
+          <label class="name-field">
+            <span class="label">Name</span>
+            <input name="name" maxlength="40" autocomplete="off" />
+          </label>
+        </div>
+        <div class="row">
+          <label class="target-field">
+            <span class="label">Daily target</span>
+            <input
+              name="target"
+              type="number"
+              inputmode="numeric"
+              min="1"
+              max="9999"
+            />
+          </label>
+          <div class="per-turn">
+            <span class="label">Reps per turn</span>
+            <div class="segmented" role="radiogroup"></div>
+          </div>
+        </div>
+        <div class="row today-row">
+          <span class="today-label"></span>
+          <button type="button" class="reset">Reset today</button>
+        </div>
+      </fieldset>
+    </template>
+
+    <footer class="site-footer">
+      <a href="../">← Vibes</a>
+      <span>Stays on this device.</span>
+      <span><a data-version hidden></a></span>
+    </footer>
+  </body>
+</html>
