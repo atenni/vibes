@@ -14,7 +14,7 @@
     <meta name="application-name" content="Rebecca Purple" />
     <meta
       name="description"
-      content="A specimen book of the 148 named colours of CSS, from alice blue to yellow green. Browse them by family or on the wheel, or let them drift by like a screensaver."
+      content="A specimen book of the 148 named colours of CSS, from alice blue to yellow green. Browse them by family or on a map of hue and lightness, or let them drift by like a screensaver."
     />
     <meta name="keywords" content="colour, design" />
     <meta name="theme-color" content="#663399" />
@@ -35,12 +35,11 @@
     <header class="cover">
       <a class="cover-back" href="../">← Vibes</a>
       <div class="cover-text">
-        <p class="eyebrow">A specimen of the named colours of CSS</p>
         <h1 class="title">Rebecca <em>Purple</em></h1>
         <p class="lede">
           One hundred and forty-eight names, from <i>alice blue</i> to
-          <i>yellow green</i>, gathered into families, set on a wheel, or left
-          to drift by.
+          <i>yellow green</i>, gathered into families, mapped by hue, or left to
+          drift by.
         </p>
         <div class="cover-actions">
           <a class="button solid" href="#catalogue">Browse the colours</a>
@@ -94,13 +93,28 @@
 
     <main id="main" class="main">
       <div id="plates" class="plates"></div>
-      <section id="wheel" class="wheel-view" aria-label="Colour wheel" hidden>
-        <p class="wheel-intro">
-          Hue runs across, from pink back round to pink; lightness runs down.
-          Larger dots are more colourful. Neutrals stand apart on the right.
-        </p>
-        <div class="wheel-scroll">
-          <div class="wheel" id="wheel-plot"></div>
+      <section id="map" class="map-view" aria-label="Colour map" hidden>
+        <div class="map-legend">
+          <p class="map-intro">
+            Every colour placed by its hue, left to right, and its lightness,
+            top to bottom. Greys and whites have no hue, so they stand apart on
+            the right.
+          </p>
+          <p class="map-key" aria-label="Dot size shows saturation">
+            <span class="key-dots" aria-hidden="true">
+              <span></span><span></span><span></span>
+            </span>
+            Bigger dots are more saturated
+          </p>
+        </div>
+        <div class="map-scroll">
+          <div class="map-frame">
+            <div class="map-axis-y" aria-hidden="true">
+              <span>Light</span><span>Dark</span>
+            </div>
+            <div class="map" id="map-plot"></div>
+            <div class="map-axis-x" id="map-axis-x" aria-hidden="true"></div>
+          </div>
         </div>
       </section>
       <p class="empty" id="empty" hidden>

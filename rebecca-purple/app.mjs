@@ -1,5 +1,5 @@
 // Wires the page to the catalogue. Views: the plates (by family, spectrum,
-// lightness or A–Z), the wheel, a detail dialog and Drift.
+// lightness or A–Z), the map, a detail dialog and Drift.
 
 import {
   COLOURS,
@@ -8,6 +8,7 @@ import {
   displayName,
   driftOrder,
   findColour,
+  huePosition,
   mapPosition,
   neighbours,
   spectrum,
@@ -36,8 +37,10 @@ function savePref(key, value) {
   }
 }
 
-const VIEWS = [...SORTS, { id: "wheel", label: "Wheel" }];
-let view = VIEWS.some((v) => v.id === prefs.view) ? prefs.view : "family";
+const VIEWS = [...SORTS, { id: "map", label: "Map" }];
+// "wheel" was the map's earlier name; carry the preference over.
+let view = prefs.view === "wheel" ? "map" : prefs.view;
+if (!VIEWS.some((v) => v.id === view)) view = "family";
 let query = "";
 
 /** The order the plates are in now, for previous and next in the dialog. */
@@ -171,10 +174,11 @@ function plate(colour) {
         "span",
         { className: "plate-codes" },
         // The keyword only adds anything when the name has more than one word.
+        // Second spellings are counted, not listed; the detail view shows them.
         el("span", {
           className: "mono",
           textContent: colour.words.some((w) => w.includes(" "))
-            ? colour.keywords.join(" · ")
+            ? colour.keywords[0]
             : "",
         }),
         el("span", { className: "mono dim", textContent: colour.hex }),
@@ -213,7 +217,7 @@ function sectionHeader(title, colours, index) {
 
 function renderPlates() {
   const plates = $("#plates");
-  const sections = arrange(view === "wheel" ? "family" : view)
+  const sections = arrange(view === "map" ? "family" : view)
     .map((s) => ({ ...s, colours: s.colours.filter(matches) }))
     .filter((s) => s.colours.length);
   sequence = sections.flatMap((s) => s.colours);
@@ -264,10 +268,34 @@ function revealPlates() {
   });
 }
 
-// --- Wheel ---------------------------------------------------------------------
+// --- Map ---------------------------------------------------------------------
 
-function renderWheel() {
-  const plot = $("#wheel-plot");
+// Hue names along the map's top edge, at their OKLCH hue angles.
+const HUE_LABELS = [
+  ["pink", 355],
+  ["red", 28],
+  ["orange", 60],
+  ["yellow", 100],
+  ["green", 142],
+  ["cyan", 195],
+  ["blue", 255],
+  ["violet", 300],
+  ["magenta", 330],
+];
+
+function renderMapAxis() {
+  $("#map-axis-x").replaceChildren(
+    ...HUE_LABELS.map(([name, hue]) => {
+      const label = el("span", { textContent: name });
+      label.style.setProperty("--x", huePosition(hue));
+      return label;
+    }),
+    el("span", { className: "neutral-label", textContent: "neutral" }),
+  );
+}
+
+function renderMap() {
+  const plot = $("#map-plot");
   const visible = COLOURS.filter(matches);
   sequence = spectrum(visible);
   const neutrals = visible
@@ -322,10 +350,10 @@ function renderViews() {
 
 function render() {
   renderViews();
-  const wheel = view === "wheel";
-  $("#wheel").hidden = !wheel;
-  $("#plates").hidden = wheel;
-  if (wheel) renderWheel();
+  const map = view === "map";
+  $("#map").hidden = !map;
+  $("#plates").hidden = map;
+  if (map) renderMap();
   else renderPlates();
 }
 
@@ -334,7 +362,9 @@ $("#views").addEventListener("click", (event) => {
   if (!button || button.dataset.view === view) return;
   view = button.dataset.view;
   savePref("view", view);
-  const top = $("#catalogue").offsetTop;
+  // The bar is sticky, so its own offsetTop moves once it sticks; measure from
+  // the bottom of the cover instead.
+  const top = $(".cover").offsetHeight;
   if (scrollY > top) scrollTo({ top, behavior: "instant" });
   render();
 });
@@ -673,6 +703,7 @@ document.addEventListener("keydown", (event) => {
 
 buildFan();
 buildRibbon();
+renderMapAxis();
 render();
 
 function openFromHash() {

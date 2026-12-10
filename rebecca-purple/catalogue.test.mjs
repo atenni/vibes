@@ -47,7 +47,8 @@ test("every colour belongs to exactly one family", () => {
 
 test("aliases share one entry", () => {
   assert.equal(displayName(findColour("aqua")), "aqua or cyan");
-  assert.equal(displayName(findColour("grey")), "gray or grey");
+  assert.equal(displayName(findColour("grey")), "grey");
+  assert.equal(displayName(findColour("darkslategray")), "dark slate grey");
   assert.equal(displayName(findColour("rebeccapurple")), "rebecca purple");
 });
 

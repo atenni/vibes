@@ -11,7 +11,7 @@ Meyer.
 
 - Browse all 148 names (139 distinct colours: `aqua`/`cyan`, `fuchsia`/`magenta`
   and the seven `gray`/`grey` pairs share a plate) by **family**, **spectrum**,
-  **lightness** or **A–Z**, or on the **wheel**: hue across, lightness down, dot
+  **lightness** or **A–Z**, or on the **map**: hue across, lightness down, dot
   size for chroma.
 - Search by name, keyword or hex.
 - Open any colour for its keyword, hex, RGB, HSL and OKLCH (click to copy), its
@@ -37,13 +37,13 @@ Meyer.
 
 ## How it works
 
-- Spectrum order and the wheel use OKLCH hue, starting in the pinks so reds
-  aren't split across both ends; colours with almost no chroma are treated as
-  neutrals.
+- Spectrum order and the map use OKLCH hue, starting in the pinks so reds aren't
+  split across both ends; colours with almost no chroma are treated as neutrals.
 - Families are listed by hand in `catalogue.mjs`, because perception beats hue
   angles: `wheat` is a brown, whatever its hue says.
 - Drift mixes in OKLab, so fades pass through believable in-between colours
-  rather than grey.
+  rather than grey. A faint noise texture (`grain.png`) dithers the soft
+  gradients so they don't band on 8-bit displays.
 - Text on a colour is a deep or pale tint of that colour's own hue, falling back
   to black or white when needed for WCAG AA contrast.
 

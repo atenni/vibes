@@ -81,6 +81,9 @@ export const SORTS = [
   { id: "alphabet", label: "A–Z" },
 ];
 
+/** Hue position on the map, 0–1, starting in the pinks. */
+export const huePosition = (h) => ((h - HUE_START + 360) % 360) / 360;
+
 /** Spectrum order: hues round the wheel, then neutrals from white to black. */
 export function spectrum(colours = COLOURS) {
   const hues = colours
@@ -131,8 +134,15 @@ export function neighbours(colour, count = 6, colours = COLOURS) {
     .map((n) => n.colour);
 }
 
-/** Display name for a colour: its words, with any alias joined by " or ". */
+/**
+ * Display name for a colour. Spelling pairs (gray and grey) show the British
+ * spelling once; true aliases (aqua and cyan) are joined with "or". Every
+ * keyword still appears alongside, and search matches both.
+ */
 export function displayName(colour) {
+  const [first, ...rest] = colour.words;
+  const spellings = rest.every((w) => w.replaceAll("grey", "gray") === first);
+  if (spellings && rest.length) return first.replaceAll("gray", "grey");
   return colour.words.join(" or ");
 }
 
@@ -158,7 +168,7 @@ export function driftOrder(mode, random = Math.random, colours = COLOURS) {
   return pool;
 }
 
-/** The colour wheel position (0–1) and lightness (0–1) used by the map. */
+/** Hue position (0–1, from pink round to pink) and darkness (0–1) on the map. */
 export function mapPosition(colour) {
   return isNeutral(colour)
     ? { neutral: true, x: 0, y: 1 - colour.L }
