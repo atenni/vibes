@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en-AU">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Rebecca Purple · Vibes</title>
+    <meta name="application-name" content="Rebecca Purple" />
+    <meta
+      name="description"
+      content="A specimen book of the 148 named colours of CSS, from alice blue to yellow green. Browse them by family or on the wheel, or let them drift by like a screensaver."
+    />
+    <meta name="keywords" content="colour, design" />
+    <meta name="theme-color" content="#663399" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" type="image/svg+xml" href="icon.svg" />
+    <link
+      rel="preload"
+      href="fonts/fraunces.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="app.mjs"></script>
+    <script type="module" src="../version.mjs"></script>
+  </head>
+  <body>
+    <header class="cover">
+      <a class="cover-back" href="../">← Vibes</a>
+      <div class="cover-text">
+        <p class="eyebrow">A specimen of the named colours of CSS</p>
+        <h1 class="title">Rebecca <em>Purple</em></h1>
+        <p class="lede">
+          One hundred and forty-eight names, from <i>alice blue</i> to
+          <i>yellow green</i>, gathered into families, set on a wheel, or left
+          to drift by.
+        </p>
+        <div class="cover-actions">
+          <a class="button solid" href="#catalogue">Browse the colours</a>
+          <button class="button ghost" type="button" data-drift>
+            <span class="drift-dot" aria-hidden="true"></span>Begin Drift
+          </button>
+        </div>
+      </div>
+      <div
+        class="fan"
+        id="fan"
+        role="group"
+        aria-label="A fan of colours"
+      ></div>
+      <p class="dedication">
+        <span class="mono">#663399</span> joined CSS in 2014, in memory of
+        Rebecca Meyer.
+      </p>
+      <div class="ribbon-wrap" aria-hidden="true">
+        <p class="ribbon-caption" id="ribbon-caption">&nbsp;</p>
+        <div class="ribbon" id="ribbon"></div>
+      </div>
+    </header>
+
+    <nav class="bar" id="catalogue" aria-label="Catalogue">
+      <div
+        class="views"
+        role="radiogroup"
+        aria-label="Arrange by"
+        id="views"
+      ></div>
+      <label class="search">
+        <span class="visually-hidden">Find a colour</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="11" cy="11" r="6.5" />
+          <path d="m16 16 4.5 4.5" />
+        </svg>
+        <input
+          id="search"
+          type="search"
+          placeholder="Find a colour"
+          autocomplete="off"
+          spellcheck="false"
+        />
+      </label>
+      <p class="tally" id="tally" aria-live="polite"></p>
+      <button class="button small" type="button" data-drift>
+        <span class="drift-dot" aria-hidden="true"></span>Drift
+      </button>
+    </nav>
+
+    <main id="main" class="main">
+      <div id="plates" class="plates"></div>
+      <section id="wheel" class="wheel-view" aria-label="Colour wheel" hidden>
+        <p class="wheel-intro">
+          Hue runs across, from pink back round to pink; lightness runs down.
+          Larger dots are more colourful. Neutrals stand apart on the right.
+        </p>
+        <div class="wheel-scroll">
+          <div class="wheel" id="wheel-plot"></div>
+        </div>
+      </section>
+      <p class="empty" id="empty" hidden>
+        No colour by that name. Try <i>rose</i>, <i>sea</i> or <i>slate</i>.
+      </p>
+    </main>
+
+    <footer class="site-footer">
+      <a href="../">← Vibes</a>
+      <span
+        >Set in
+        <a href="https://github.com/undercasetype/Fraunces">Fraunces</a>.
+        Colours from
+        <a href="https://www.w3.org/TR/css-color-4/#named-colors">CSS Color 4</a
+        ><a data-version hidden></a
+      ></span>
+    </footer>
+
+    <dialog id="detail" class="detail" aria-labelledby="detail-name">
+      <div class="detail-plate" id="detail-plate">
+        <p class="plate-number mono" id="plate-number"></p>
+        <p class="plate-hex" id="plate-hex"></p>
+      </div>
+      <div class="detail-inner">
+        <header class="detail-top">
+          <p class="detail-meta" id="detail-meta"></p>
+          <button
+            class="round"
+            type="button"
+            id="detail-close"
+            title="Close (Esc)"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 6l12 12M18 6 6 18" />
+            </svg>
+            <span class="visually-hidden">Close</span>
+          </button>
+        </header>
+
+        <div class="detail-body">
+          <h2 class="detail-name" id="detail-name"></h2>
+          <button
+            class="detail-keyword mono"
+            type="button"
+            id="detail-keyword"
+            title="Copy the CSS keyword"
+          ></button>
+          <p class="detail-note" id="detail-note"></p>
+          <div class="detail-codes" id="detail-codes"></div>
+          <section class="detail-near" aria-labelledby="near-title">
+            <h3 id="near-title">Nearest neighbours</h3>
+            <div class="near" id="detail-near"></div>
+          </section>
+        </div>
+
+        <nav class="detail-nav" aria-label="Browse colours">
+          <button type="button" id="detail-prev" class="step">
+            <span aria-hidden="true">←</span> <span class="step-name"></span>
+          </button>
+          <button type="button" class="button ghost small" id="detail-drift">
+            <span class="drift-dot" aria-hidden="true"></span>Drift from here
+          </button>
+          <button type="button" id="detail-next" class="step next">
+            <span class="step-name"></span> <span aria-hidden="true">→</span>
+          </button>
+        </nav>
+      </div>
+    </dialog>
+
+    <section id="drift" class="drift" aria-label="Drift" hidden>
+      <div class="drift-caption" id="drift-caption" aria-live="polite">
+        <p class="drift-meta" id="drift-meta"></p>
+        <h2 class="drift-name" id="drift-name"></h2>
+        <p class="drift-code mono" id="drift-code"></p>
+      </div>
+      <div class="drift-controls" id="drift-controls">
+        <button
+          class="round"
+          type="button"
+          id="drift-prev"
+          title="Previous (←)"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M15 5 8 12l7 7" />
+          </svg>
+          <span class="visually-hidden">Previous</span>
+        </button>
+        <button
+          class="round"
+          type="button"
+          id="drift-pause"
+          title="Pause (Space)"
+        >
+          <svg class="pause-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9 5v14M15 5v14" />
+          </svg>
+          <svg class="play-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M8 5v14l11-7z" />
+          </svg>
+          <span class="visually-hidden">Pause</span>
+        </button>
+        <button class="round" type="button" id="drift-next" title="Next (→)">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m9 5 7 7-7 7" />
+          </svg>
+          <span class="visually-hidden">Next</span>
+        </button>
+        <span class="drift-sep" aria-hidden="true"></span>
+        <div
+          class="pill-group"
+          role="radiogroup"
+          aria-label="Order"
+          id="drift-order"
+        ></div>
+        <div
+          class="pill-group"
+          role="radiogroup"
+          aria-label="Pace"
+          id="drift-pace"
+        ></div>
+        <span class="drift-sep" aria-hidden="true"></span>
+        <button
+          class="round"
+          type="button"
+          id="drift-fullscreen"
+          title="Full screen (F)"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />
+          </svg>
+          <span class="visually-hidden">Full screen</span>
+        </button>
+        <button
+          class="round"
+          type="button"
+          id="drift-exit"
+          title="Leave Drift (Esc)"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 6l12 12M18 6 6 18" />
+          </svg>
+          <span class="visually-hidden">Leave Drift</span>
+        </button>
+      </div>
+      <div class="drift-progress" aria-hidden="true">
+        <span id="drift-bar"></span>
+      </div>
+    </section>
+
+    <p class="toast" id="toast" role="status" aria-live="polite"></p>
+  </body>
+</html>

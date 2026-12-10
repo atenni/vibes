@@ -1,0 +1,1462 @@
+@font-face {
+  font-family: "Fraunces";
+  src: url("fonts/fraunces.woff2") format("woff2");
+  font-weight: 300 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Fraunces";
+  src: url("fonts/fraunces-italic.woff2") format("woff2");
+  font-weight: 300 700;
+  font-style: italic;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light dark;
+  /* Paper and ink with a faint violet cast, after rebeccapurple. */
+  --paper: light-dark(oklch(97.6% 0.006 300), oklch(17% 0.014 300));
+  --paper-2: light-dark(oklch(94.5% 0.009 300), oklch(21% 0.018 300));
+  --ink: light-dark(oklch(22% 0.03 300), oklch(94% 0.01 300));
+  --muted: light-dark(oklch(47% 0.03 300), oklch(72% 0.02 300));
+  --rule: light-dark(oklch(88% 0.012 300), oklch(30% 0.02 300));
+  --purple: #663399;
+  --purple-ink: light-dark(#663399, oklch(74% 0.13 303));
+  --accent: var(--purple);
+  --serif: "Fraunces", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, monospace;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --gutter: clamp(18px, 4vw, 56px);
+  font-family: var(--sans);
+  background: var(--paper);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+body.drifting {
+  overflow: hidden;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+a {
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--purple-ink);
+  outline-offset: 3px;
+}
+
+.mono {
+  font-family: var(--mono);
+  font-size: 0.82em;
+  letter-spacing: 0.01em;
+}
+
+.dim {
+  opacity: 0.7;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+::selection {
+  background: var(--purple);
+  color: #fff;
+}
+
+/* --- Buttons ---------------------------------------------------------------- */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 0 22px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-size: 0.95rem;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background-color 0.3s var(--ease),
+    border-color 0.3s var(--ease),
+    color 0.3s var(--ease),
+    transform 0.3s var(--ease);
+}
+
+.button:active {
+  transform: scale(0.97);
+}
+
+.button.solid {
+  background: var(--purple);
+  color: #fff;
+}
+
+.button.solid:hover {
+  background: color-mix(in oklch, var(--purple), black 18%);
+}
+
+.button.ghost {
+  background: transparent;
+  border-color: color-mix(in oklch, currentColor 30%, transparent);
+}
+
+.button.ghost:hover {
+  border-color: currentColor;
+}
+
+.button.small {
+  min-height: 36px;
+  padding: 0 16px;
+  font-size: 0.88rem;
+  background: transparent;
+  border-color: var(--rule);
+}
+
+.button.small:hover {
+  border-color: var(--ink);
+}
+
+/* A softly breathing dot: Drift's mark. */
+.drift-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 0deg,
+    #ff6347,
+    #ffd700,
+    #3cb371,
+    #1e90ff,
+    #663399,
+    #ff69b4,
+    #ff6347
+  );
+  animation: spin 6s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    rotate: 1turn;
+  }
+}
+
+.round {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid color-mix(in oklch, currentColor 22%, transparent);
+  background: transparent;
+  transition:
+    background-color 0.3s var(--ease),
+    border-color 0.3s var(--ease);
+}
+
+.round:hover {
+  border-color: currentColor;
+  background: color-mix(in oklch, currentColor 8%, transparent);
+}
+
+.round svg,
+.search svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* --- Cover -------------------------------------------------------------------- */
+
+.cover {
+  position: relative;
+  min-height: min(100svh, 980px);
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto auto;
+  padding: clamp(18px, 3vw, 32px) var(--gutter) 0;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+/* A soft wash of rebeccapurple behind the title. */
+.cover::before {
+  content: "";
+  position: absolute;
+  inset: -20% -10% auto auto;
+  width: min(900px, 90vw);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in oklch, var(--purple) 26%, transparent),
+    transparent
+  );
+  filter: blur(20px);
+  z-index: -1;
+  animation: breathe 14s ease-in-out infinite alternate;
+}
+
+@keyframes breathe {
+  from {
+    translate: 0 0;
+    scale: 1;
+  }
+  to {
+    translate: -6% 8%;
+    scale: 1.12;
+  }
+}
+
+.cover-back {
+  grid-column: 1 / -1;
+  justify-self: start;
+  font-size: 0.88rem;
+  color: var(--muted);
+  text-decoration: none;
+  transition: color 0.2s;
+}
+
+.cover-back:hover {
+  color: var(--ink);
+}
+
+.cover-text {
+  align-self: center;
+  max-width: 62rem;
+  padding: 7vh 0 5vh;
+}
+
+.eyebrow {
+  margin: 0 0 1.6rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--purple-ink);
+  animation: rise 1.2s var(--ease) both;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--serif);
+  font-weight: 340;
+  font-size: clamp(4.2rem, 13.5vw, 12.5rem);
+  line-height: 0.86;
+  letter-spacing: -0.045em;
+  font-variation-settings: "opsz" 144;
+  animation: rise 1.4s 0.08s var(--ease) both;
+}
+
+.title em {
+  display: block;
+  padding-left: 0.42em;
+  font-style: italic;
+  font-weight: 300;
+  color: var(--purple-ink);
+}
+
+.lede {
+  max-width: 34rem;
+  margin: 2.4rem 0 0;
+  font-family: var(--serif);
+  font-size: clamp(1.12rem, 1.9vw, 1.42rem);
+  line-height: 1.5;
+  font-weight: 360;
+  font-variation-settings: "opsz" 24;
+  color: color-mix(in oklch, var(--ink) 82%, transparent);
+  text-wrap: pretty;
+  animation: rise 1.4s 0.18s var(--ease) both;
+}
+
+.cover-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 2.4rem;
+  animation: rise 1.4s 0.28s var(--ease) both;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    translate: 0 24px;
+  }
+}
+
+.dedication {
+  grid-column: 1 / -1;
+  justify-self: end;
+  margin: 0 0 1.4rem;
+  max-width: 30rem;
+  text-align: right;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 0.95rem;
+  color: var(--muted);
+  animation: fade 2s 0.6s both;
+}
+
+.dedication .mono {
+  font-style: normal;
+  color: var(--purple-ink);
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* A paint-chip fan deck, pinned at the bottom left like the real thing. */
+.fan {
+  position: relative;
+  align-self: center;
+  justify-self: center;
+  width: min(100%, 560px);
+  aspect-ratio: 1 / 0.92;
+}
+
+.card {
+  position: absolute;
+  left: 14%;
+  bottom: 6%;
+  width: 26%;
+  height: 84%;
+  display: flex;
+  flex-direction: column;
+  padding: 6px 6px 26px;
+  border: 0;
+  border-radius: 8px;
+  background: light-dark(#fff, oklch(26% 0.015 300));
+  box-shadow:
+    0 1px 1px rgb(0 0 0 / 0.06),
+    0 10px 30px -12px rgb(30 10 50 / 0.35);
+  /* Pivot on the rivet, in the stub below the label. */
+  transform-origin: 50% calc(100% - 13px);
+  rotate: var(--angle);
+  animation: deal 1.6s calc(0.35s + var(--i) * 55ms) var(--ease) both;
+  transition:
+    translate 0.5s var(--ease),
+    rotate 0.5s var(--ease),
+    box-shadow 0.5s var(--ease);
+}
+
+@keyframes deal {
+  from {
+    rotate: 0deg;
+    opacity: 0;
+  }
+}
+
+.card-colour {
+  flex: 1;
+  border-radius: 4px;
+  background: var(--colour);
+}
+
+.card-label {
+  display: grid;
+  gap: 2px;
+  padding: 9px 4px 0;
+  text-align: left;
+}
+
+.card-name {
+  font-family: var(--serif);
+  font-size: clamp(0.7rem, 1vw, 0.9rem);
+  line-height: 1.1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card-hex {
+  font-size: 0.6rem;
+  color: var(--muted);
+}
+
+.card:hover,
+.card:focus-visible {
+  translate: 0 -16px;
+  box-shadow:
+    0 1px 1px rgb(0 0 0 / 0.06),
+    0 24px 40px -14px rgb(30 10 50 / 0.45);
+}
+
+.rivet {
+  position: absolute;
+  left: calc(14% + 13% - 7px);
+  bottom: calc(6% + 13px - 7px);
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #f4f0f8, #9b8fab 60%, #5f5370);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
+  z-index: 20;
+}
+
+/* The whole catalogue as a spectrum: one stripe per colour. */
+.ribbon-wrap {
+  grid-column: 1 / -1;
+  margin: 0 calc(var(--gutter) * -1);
+}
+
+.ribbon-caption {
+  margin: 0 var(--gutter) 10px;
+  min-height: 1.3em;
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.ribbon {
+  display: flex;
+  height: clamp(90px, 16vh, 150px);
+}
+
+.stripe {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: var(--colour);
+  transform-origin: bottom;
+  animation: grow 1.6s calc(0.4s + var(--i) * 6ms) var(--ease) both;
+  transition:
+    flex-grow 0.5s var(--ease),
+    transform 0.5s var(--ease);
+}
+
+.stripe:hover {
+  flex-grow: 5;
+}
+
+@keyframes grow {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+/* --- Catalogue bar ------------------------------------------------------------- */
+
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  padding: 14px var(--gutter);
+  background: color-mix(in oklch, var(--paper) 82%, transparent);
+  backdrop-filter: blur(18px) saturate(1.4);
+  border-bottom: 1px solid var(--rule);
+}
+
+.views {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--paper-2);
+}
+
+.views button,
+.pill-group button {
+  white-space: nowrap;
+  min-height: 34px;
+  padding: 0 15px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  font-size: 0.88rem;
+  color: var(--muted);
+  transition:
+    background-color 0.3s var(--ease),
+    color 0.3s var(--ease),
+    box-shadow 0.3s var(--ease);
+}
+
+.views button:hover {
+  color: var(--ink);
+}
+
+.views [aria-checked="true"] {
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.08),
+    0 4px 14px -6px rgb(0 0 0 / 0.18);
+}
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 200px;
+  max-width: 320px;
+  min-height: 42px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--rule);
+  color: var(--muted);
+  transition: border-color 0.3s;
+}
+
+.search:focus-within {
+  border-color: var(--ink);
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 0.95rem;
+  color: var(--ink);
+  outline: none;
+}
+
+.tally {
+  margin: 0 0 0 auto;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 0.95rem;
+  color: var(--muted);
+}
+
+/* --- Plates ---------------------------------------------------------------------- */
+
+.main {
+  flex: 1;
+  padding: 0 var(--gutter) 10vh;
+}
+
+.section {
+  padding-top: clamp(48px, 9vh, 96px);
+}
+
+.section-head {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: baseline;
+  gap: 4px 18px;
+  margin-bottom: 26px;
+}
+
+.section-number {
+  color: var(--muted);
+}
+
+.section-title {
+  margin: 0;
+  font-family: var(--serif);
+  font-weight: 340;
+  font-size: clamp(2.2rem, 5vw, 3.6rem);
+  letter-spacing: -0.03em;
+  line-height: 1;
+  font-variation-settings: "opsz" 96;
+}
+
+.section-count {
+  font-family: var(--serif);
+  font-style: italic;
+  color: var(--muted);
+}
+
+.section-strip {
+  grid-column: 1 / -1;
+  display: flex;
+  height: 4px;
+  margin-top: 14px;
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.section-strip span {
+  flex: 1;
+  background: var(--colour);
+}
+
+.plates.flowing .section {
+  padding-top: clamp(32px, 6vh, 64px);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 168px), 1fr));
+  gap: clamp(14px, 2vw, 26px);
+}
+
+.plate {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  opacity: 0;
+  translate: 0 22px;
+  transition:
+    opacity 0.9s var(--delay) var(--ease),
+    translate 0.9s var(--delay) var(--ease);
+}
+
+.plate.shown {
+  opacity: 1;
+  translate: 0 0;
+}
+
+.plate-swatch {
+  position: relative;
+  aspect-ratio: 4 / 5;
+  border-radius: 4px;
+  background: var(--colour);
+  /* A hairline keeps whites and near-whites visible on paper. */
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklch, var(--ink) 9%, transparent),
+    0 1px 1px rgb(0 0 0 / 0.04);
+  transition:
+    transform 0.6s var(--ease),
+    box-shadow 0.6s var(--ease),
+    border-radius 0.6s var(--ease);
+}
+
+/* The colour's own glow appears beneath the plate on hover. */
+.plate-swatch::after {
+  content: "";
+  position: absolute;
+  inset: 12% 8% -6%;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--colour);
+  filter: blur(26px);
+  opacity: 0;
+  transition: opacity 0.6s var(--ease);
+}
+
+.plate:hover .plate-swatch,
+.plate:focus-visible .plate-swatch {
+  transform: translateY(-6px);
+  border-radius: 10px;
+}
+
+.plate:hover .plate-swatch::after,
+.plate:focus-visible .plate-swatch::after {
+  opacity: 0.55;
+}
+
+.plate:focus-visible {
+  outline: none;
+}
+
+.plate:focus-visible .plate-swatch {
+  outline: 2px solid var(--ink);
+  outline-offset: 4px;
+}
+
+.plate-label {
+  display: grid;
+  gap: 4px;
+  padding: 14px 2px 0;
+}
+
+.plate-name {
+  font-family: var(--serif);
+  font-size: 1.24rem;
+  font-weight: 400;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  font-variation-settings: "opsz" 28;
+}
+
+.plate-codes {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--muted);
+}
+
+.plate-codes span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.plate-codes span:last-child {
+  flex: none;
+  margin-left: auto;
+}
+
+.empty {
+  padding: 18vh 0;
+  text-align: center;
+  font-family: var(--serif);
+  font-size: 1.4rem;
+  color: var(--muted);
+}
+
+/* --- Wheel ------------------------------------------------------------------------- */
+
+.wheel-view[hidden],
+.plates[hidden] {
+  display: none;
+}
+
+.wheel-intro {
+  max-width: 40rem;
+  margin: clamp(32px, 6vh, 64px) 0 24px;
+  font-family: var(--serif);
+  font-size: 1.12rem;
+  line-height: 1.5;
+  color: var(--muted);
+  font-style: italic;
+}
+
+.wheel-scroll {
+  overflow-x: auto;
+  margin: 0 calc(var(--gutter) * -1);
+  padding: 0 var(--gutter) 12px;
+}
+
+.wheel {
+  position: relative;
+  min-width: 880px;
+  height: max(560px, 72vh);
+  border-radius: 6px;
+  background:
+    linear-gradient(
+      to bottom,
+      var(--paper-2),
+      transparent 30%,
+      transparent 70%,
+      var(--paper-2)
+    ),
+    repeating-linear-gradient(
+      to right,
+      transparent 0 calc(12.5% - 1px),
+      var(--rule) calc(12.5% - 1px) 12.5%
+    );
+}
+
+/* Neutrals sit in their own grey gutter on the right. */
+.wheel::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 64px;
+  border-left: 1px dashed var(--rule);
+}
+
+.dot {
+  position: absolute;
+  left: var(--x);
+  top: calc(var(--y) * (100% - 40px) + 20px);
+  width: var(--size);
+  height: var(--size);
+  translate: -50% -50%;
+  padding: 0;
+  border-radius: 50%;
+  border: 0;
+  background: var(--colour);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklch, var(--ink) 12%, transparent),
+    0 4px 14px -6px color-mix(in oklch, var(--colour) 80%, black);
+  transition:
+    scale 0.4s var(--ease),
+    box-shadow 0.4s var(--ease);
+  z-index: 1;
+}
+
+.dot:hover,
+.dot:focus-visible {
+  scale: 1.5;
+  z-index: 2;
+}
+
+.dot-label {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 6px);
+  translate: -50% 4px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--serif);
+  font-size: 0.6rem;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.3s var(--ease),
+    translate 0.3s var(--ease);
+}
+
+.dot:hover .dot-label,
+.dot:focus-visible .dot-label {
+  opacity: 1;
+  translate: -50% 0;
+}
+
+/* --- Detail -------------------------------------------------------------------------- */
+
+.detail {
+  width: min(1080px, calc(100vw - 32px));
+  max-width: none;
+  height: min(720px, calc(100dvh - 32px));
+  max-height: none;
+  padding: 0;
+  border: 0;
+  border-radius: 18px;
+  background: var(--colour);
+  color: var(--ink);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  overflow: hidden;
+  box-shadow: 0 40px 120px -30px color-mix(in oklch, var(--colour) 70%, black);
+  transition:
+    background-color 0.7s var(--ease),
+    box-shadow 0.7s var(--ease);
+}
+
+.detail:not([open]) {
+  display: none;
+}
+
+.detail[open] {
+  animation: open 0.7s var(--ease);
+}
+
+@keyframes open {
+  from {
+    opacity: 0;
+    scale: 0.94;
+    translate: 0 30px;
+  }
+}
+
+.detail::backdrop {
+  background: color-mix(in oklch, var(--accent) 30%, rgb(10 6 14 / 0.6));
+  backdrop-filter: blur(10px);
+  animation: fade 0.5s;
+}
+
+.detail-plate {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 26px 30px;
+  background: var(--colour);
+  color: var(--on);
+  transition:
+    background-color 0.7s var(--ease),
+    color 0.7s var(--ease);
+}
+
+/* A soft light falling across the plate, as on a printed chip. */
+.detail-plate::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    150deg,
+    rgb(255 255 255 / 0.16),
+    transparent 45%,
+    rgb(0 0 0 / 0.08)
+  );
+  pointer-events: none;
+}
+
+.plate-number {
+  position: relative;
+  margin: 0;
+  letter-spacing: 0.14em;
+  opacity: 0.75;
+}
+
+.plate-hex {
+  position: relative;
+  margin: 0;
+  font-family: var(--serif);
+  font-weight: 300;
+  font-size: clamp(3rem, 7vw, 6rem);
+  line-height: 0.9;
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+  font-variation-settings: "opsz" 144;
+  font-variant-numeric: lining-nums;
+}
+
+.plate-hex::before {
+  content: "#";
+  font-style: italic;
+  opacity: 0.5;
+  margin-right: 0.04em;
+}
+
+.detail-inner {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+/* Keep the dialog's initial focus quiet; the ring still shows for keyboard use. */
+#detail-close:focus:not(:focus-visible),
+.drift .round:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.detail-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 22px 26px 0;
+}
+
+.detail-meta {
+  margin: 0;
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.detail-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 18px 26px 24px;
+}
+
+.detail-name {
+  margin: 0.4rem 0 0.6rem;
+  font-family: var(--serif);
+  font-weight: 340;
+  font-size: clamp(2.4rem, 5vw, 4.2rem);
+  line-height: 0.95;
+  letter-spacing: -0.035em;
+  font-variation-settings: "opsz" 144;
+  text-wrap: balance;
+}
+
+.detail-keyword {
+  padding: 4px 10px;
+  margin-left: -10px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  transition: background-color 0.2s;
+}
+
+.detail-keyword:hover {
+  background: var(--paper-2);
+  color: var(--ink);
+}
+
+.detail-note {
+  margin: 1.2rem 0 0;
+  padding-left: 14px;
+  border-left: 2px solid var(--colour);
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 1.05rem;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+.detail-codes {
+  display: grid;
+  margin-top: 1.6rem;
+  border-top: 1px solid var(--rule);
+}
+
+.code {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  padding: 11px 4px;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  background: none;
+  text-align: left;
+  transition: background-color 0.2s;
+}
+
+.code:hover {
+  background: var(--paper-2);
+}
+
+.code-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.code-value {
+  font-size: 0.9rem;
+}
+
+.code:hover .code-value::after {
+  content: "  copy";
+  color: var(--muted);
+  font-family: var(--sans);
+  font-size: 0.75rem;
+}
+
+.detail-near h3 {
+  margin: 1.8rem 0 0.8rem;
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.near {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.near-item {
+  display: grid;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+.near-chip {
+  height: 46px;
+  border-radius: 6px;
+  background: var(--chip);
+  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--ink) 10%, transparent);
+  transition:
+    transform 0.4s var(--ease),
+    border-radius 0.4s var(--ease);
+}
+
+.near-item:hover .near-chip {
+  transform: translateY(-3px);
+  border-radius: 10px;
+}
+
+.near-name {
+  font-family: var(--serif);
+  font-size: 0.9rem;
+  line-height: 1.2;
+}
+
+.detail-nav {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--rule);
+}
+
+.step {
+  justify-self: start;
+  padding: 8px 6px;
+  border: 0;
+  background: none;
+  font-family: var(--serif);
+  font-style: italic;
+  color: var(--muted);
+  transition: color 0.2s;
+}
+
+.step:hover {
+  color: var(--ink);
+}
+
+.step.next {
+  justify-self: end;
+}
+
+/* --- Drift ---------------------------------------------------------------------------- */
+
+.drift {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  background: var(--colour);
+  color: var(--on);
+  display: grid;
+  grid-template-rows: 1fr auto;
+  animation: fade 1.2s var(--ease);
+}
+
+.drift[hidden] {
+  display: none;
+}
+
+/* A slow drifting sheen so long holds never look flat. */
+.drift::before {
+  content: "";
+  position: absolute;
+  inset: -30%;
+  background:
+    radial-gradient(40% 50% at 30% 30%, rgb(255 255 255 / 0.12), transparent),
+    radial-gradient(45% 55% at 75% 70%, rgb(0 0 0 / 0.1), transparent);
+  animation: sheen 40s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+
+@keyframes sheen {
+  to {
+    translate: 8% -6%;
+    rotate: 12deg;
+  }
+}
+
+.drift-caption {
+  position: relative;
+  align-self: end;
+  padding: 0 var(--gutter) clamp(28px, 7vh, 72px);
+}
+
+.drift-caption > * {
+  opacity: 0;
+  translate: 0 16px;
+}
+
+.drift-caption.in > * {
+  animation: rise-in 1.4s var(--ease) forwards;
+}
+
+.drift-caption.in > :nth-child(2) {
+  animation-delay: 0.08s;
+}
+
+.drift-caption.in > :nth-child(3) {
+  animation-delay: 0.16s;
+}
+
+@keyframes rise-in {
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+.drift-meta {
+  margin: 0 0 1rem;
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  letter-spacing: 0.1em;
+  opacity: 0.7;
+}
+
+.drift-name {
+  margin: 0;
+  font-family: var(--serif);
+  font-weight: 320;
+  font-size: clamp(3.4rem, 11vw, 10rem);
+  line-height: 0.9;
+  letter-spacing: -0.045em;
+  font-variation-settings: "opsz" 144;
+  text-wrap: balance;
+}
+
+.drift-code {
+  margin: 1.2rem 0 0;
+  font-size: 0.95rem;
+  opacity: 0.75;
+}
+
+.drift-controls {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 0 var(--gutter) max(22px, env(safe-area-inset-bottom));
+  transition: opacity 0.8s var(--ease);
+}
+
+.drift-sep {
+  width: 1px;
+  height: 24px;
+  margin: 0 4px;
+  background: currentColor;
+  opacity: 0.2;
+}
+
+.pill-group {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in oklch, currentColor 22%, transparent);
+}
+
+.pill-group button {
+  min-height: 34px;
+  color: inherit;
+  opacity: 0.7;
+}
+
+.pill-group button:hover {
+  opacity: 1;
+}
+
+.pill-group [aria-checked="true"] {
+  background: color-mix(in oklch, currentColor 14%, transparent);
+  opacity: 1;
+}
+
+#drift-exit {
+  margin-left: auto;
+}
+
+.drift .play-icon,
+.drift.paused .pause-icon {
+  display: none;
+}
+
+.drift.paused .play-icon {
+  display: block;
+}
+
+.drift-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: color-mix(in oklch, currentColor 12%, transparent);
+}
+
+.drift-progress span {
+  display: block;
+  height: 100%;
+  background: currentColor;
+  opacity: 0.5;
+  transform-origin: left;
+  transform: scaleX(0);
+}
+
+/* Controls and cursor fade away when idle, like a screensaver. */
+.drift.idle {
+  cursor: none;
+}
+
+.drift.idle .drift-controls,
+.drift.idle .drift-progress {
+  opacity: 0;
+}
+
+.drift.paused .drift-progress span {
+  opacity: 0.2;
+}
+
+/* --- Footer and toast ------------------------------------------------------------------ */
+
+.site-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 24px;
+  padding: 26px var(--gutter) max(26px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--rule);
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.site-footer a {
+  text-underline-offset: 3px;
+}
+
+.site-footer [data-version]:not([hidden])::before {
+  content: "";
+}
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  z-index: 20;
+  margin: 0;
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 0.9rem;
+  translate: -50% 16px;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.4s var(--ease),
+    translate 0.4s var(--ease);
+}
+
+.toast.show {
+  opacity: 1;
+  translate: -50% 0;
+}
+
+/* --- Small screens -------------------------------------------------------------------- */
+
+@media (max-width: 760px) {
+  .cover {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cover-text {
+    padding: 5vh 0 2vh;
+  }
+
+  .fan {
+    width: min(100%, 360px);
+    margin: 2vh 0 4vh;
+  }
+
+  .card-name {
+    font-size: 0.72rem;
+  }
+
+  .bar {
+    gap: 10px;
+  }
+
+  .views {
+    order: 1;
+    width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .views button {
+    flex: 1;
+    padding: 0 6px;
+    font-size: 0.84rem;
+  }
+
+  .search {
+    max-width: none;
+  }
+
+  .tally {
+    display: none;
+  }
+
+  .grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .plate-name {
+    font-size: 1.05rem;
+  }
+
+  .plate-codes span:first-child {
+    display: none;
+  }
+
+  .detail {
+    grid-template-columns: 1fr;
+    grid-template-rows: 26vh 1fr;
+    width: 100vw;
+    height: 100dvh;
+    border-radius: 0;
+  }
+
+  .detail-nav {
+    grid-template-columns: 1fr 1fr;
+    padding-bottom: max(14px, env(safe-area-inset-bottom));
+  }
+
+  #detail-drift {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-self: center;
+  }
+
+  .near {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .drift-controls {
+    justify-content: center;
+  }
+
+  .drift-sep {
+    display: none;
+  }
+
+  #drift-exit {
+    margin-left: 0;
+  }
+
+  .dedication {
+    justify-self: start;
+    text-align: left;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+  }
+
+  .plate {
+    opacity: 1;
+    translate: none;
+  }
+}
