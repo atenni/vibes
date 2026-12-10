@@ -1265,6 +1265,7 @@ a {
 .drift-caption {
   position: relative;
   z-index: 1;
+  color: var(--on);
   align-self: end;
   padding: 0 var(--gutter) clamp(28px, 7vh, 72px);
 }
@@ -1326,7 +1327,9 @@ a {
   align-items: center;
   gap: 10px;
   padding: 0 var(--gutter) max(22px, env(safe-area-inset-bottom));
-  transition: opacity 0.8s var(--ease);
+  transition:
+    opacity 0.8s var(--ease),
+    color 0.8s var(--ease);
 }
 
 .drift-sep {

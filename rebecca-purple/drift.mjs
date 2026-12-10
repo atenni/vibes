@@ -28,3 +28,12 @@ export function driftPhase(elapsed, pace) {
 }
 
 export const wrap = (index, length) => ((index % length) + length) % length;
+
+/**
+ * Which colour the caption names: the current one until halfway through the
+ * fade, then the next. The caption changes once per colour, at that midpoint.
+ */
+export function captionIndex(index, { phase, t }, length) {
+  const swapped = phase === "next" || (phase === "fade" && t >= 0.5);
+  return wrap(swapped ? index + 1 : index, length);
+}
