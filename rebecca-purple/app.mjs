@@ -14,7 +14,7 @@ import {
   spectrum,
 } from "./catalogue.mjs";
 import { codes, inkFor, mix } from "./colour.mjs";
-import { ORDERS, PACES, driftPhase, wrap } from "./drift.mjs";
+import { ORDERS, PACES, captionIndex, driftPhase, wrap } from "./drift.mjs";
 import { HTML_COLOURS } from "./names.mjs";
 
 const $ = (selector) => document.querySelector(selector);
@@ -503,6 +503,8 @@ let driftIndex = 0;
 let driftStart = 0;
 let pausedAt = null;
 let frame = 0;
+/** The colour the caption names, so it only animates when that changes. */
+let captioned = null;
 let idleTimer;
 
 function pills(container, options, selected, onPick) {
@@ -542,7 +544,12 @@ function renderDriftControls() {
 }
 
 function showCaption(colour) {
+  if (colour === captioned) return;
+  captioned = colour;
   const caption = $("#drift-caption");
+  // Text colour belongs to the caption, not the mid-fade background, so it
+  // changes with the name rather than flipping partway through the fade.
+  caption.style.setProperty("--on", inkFor(colour.hex));
   caption.classList.remove("in");
   // Restart the caption's entrance so each colour is announced afresh.
   void caption.offsetWidth;
@@ -556,7 +563,6 @@ function showCaption(colour) {
 
 function setDriftColour(hex) {
   drift.style.setProperty("--colour", hex);
-  drift.style.setProperty("--on", inkFor(hex));
   document.querySelector('meta[name="theme-color"]').content = hex;
 }
 
@@ -566,7 +572,14 @@ function goTo(index) {
   if (pausedAt !== null) pausedAt = driftStart;
   const colour = driftList[driftIndex];
   setDriftColour(colour.hex);
+  // When a fade completes, the caption already names this colour.
   showCaption(colour);
+  setControlsInk(colour);
+}
+
+/** Controls follow the colour being shown, switching with the caption. */
+function setControlsInk(colour) {
+  drift.style.setProperty("--on", inkFor(colour.hex));
 }
 
 function tick(now) {
@@ -575,7 +588,8 @@ function tick(now) {
   const elapsed = now - driftStart;
   const here = driftList[driftIndex];
   const there = driftList[wrap(driftIndex + 1, driftList.length)];
-  const { phase, t } = driftPhase(elapsed, pace);
+  const state = driftPhase(elapsed, pace);
+  const { phase, t } = state;
   $("#drift-bar").style.transform =
     `scaleX(${Math.min(1, elapsed / (pace.hold + pace.fade))})`;
   if (phase === "fade") {
@@ -586,12 +600,10 @@ function tick(now) {
         : there.hex
       : mix(here.hex, there.hex, t);
     setDriftColour(hex);
-    if (t > 0.5 && !drift.dataset.half) {
-      drift.dataset.half = "true";
-      showCaption(there);
-    }
+    const named = driftList[captionIndex(driftIndex, state, driftList.length)];
+    showCaption(named);
+    setControlsInk(named);
   } else if (phase === "next") {
-    delete drift.dataset.half;
     goTo(driftIndex + 1);
   }
 }
@@ -606,6 +618,7 @@ function startDrift(from = null) {
   closeDetail();
   driftList = driftOrder(order);
   pausedAt = null;
+  captioned = null;
   drift.hidden = false;
   document.body.classList.add("drifting");
   renderDriftControls();
@@ -651,7 +664,6 @@ function togglePause() {
 }
 
 function step(delta) {
-  delete drift.dataset.half;
   goTo(driftIndex + delta);
 }
 
