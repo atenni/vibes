@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" shape-rendering="crispEdges">
+  <rect width="64" height="64" rx="12" fill="#2a2117" />
+  <!-- ground -->
+  <rect x="4" y="48" width="56" height="8" fill="#8a9a4b" />
+  <!-- body, one unit = 4px -->
+  <g fill="#8b6a4a">
+    <rect x="12" y="24" width="36" height="24" />
+    <rect x="8" y="28" width="4" height="16" />
+    <rect x="44" y="20" width="12" height="20" />
+  </g>
+  <!-- ears -->
+  <g fill="#6b4f35">
+    <rect x="44" y="16" width="4" height="4" />
+    <rect x="52" y="16" width="4" height="4" />
+  </g>
+  <!-- legs -->
+  <g fill="#5a422c">
+    <rect x="12" y="48" width="8" height="4" />
+    <rect x="36" y="48" width="8" height="4" />
+  </g>
+  <!-- nose and eye -->
+  <rect x="56" y="32" width="4" height="4" fill="#2b2018" />
+  <rect x="48" y="24" width="4" height="4" fill="#2b2018" />
+</svg>
