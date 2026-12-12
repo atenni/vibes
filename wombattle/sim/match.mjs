@@ -1,0 +1,108 @@
+// Matches and replays: a whole game as data.
+//
+// Because the simulation is deterministic and only changes through commands,
+// a match is completely described by:
+//
+//   { version, settings, commands, ticks, hash }
+//
+// `settings` (seed, map size, players) builds the starting world, `commands`
+// are replayed on their ticks, and `hash` is the world's fingerprint after
+// `ticks` ticks. If replaying doesn't reproduce `hash`, either the rules have
+// changed (check `version`) or something non-deterministic has crept in.
+//
+// This one idea serves several purposes: save games (store the record, not
+// the world), bug reports ("here's the replay"), regression tests and, later,
+// network play, where each peer runs the same records.
+
+import { TILE } from "../data/tuning.mjs";
+import { FACTIONS } from "../data/factions.mjs";
+import { hashWorld } from "./hash.mjs";
+import { step } from "./tick.mjs";
+import { createWorld, SIM_VERSION, spawnUnit } from "./world.mjs";
+
+/** Workers each player starts with. Placeholder until the map generator
+ * (Phase 2) chooses proper start positions. */
+const STARTING_WORKERS = 3;
+
+/**
+ * @typedef {object} MatchRecord
+ * @property {number} version
+ * @property {import("./world.mjs").MatchSettings} settings
+ * @property {import("./commands.mjs").Command[]} commands
+ * @property {number} ticks   How many ticks were played.
+ * @property {string} [hash]  World hash after `ticks` ticks.
+ */
+
+/**
+ * Builds the tick-0 world for a match: the empty world plus each player's
+ * starting units. Players start in opposite corners, inset from the edge.
+ *
+ * @param {import("./world.mjs").MatchSettings} settings
+ */
+export function startMatch(settings) {
+  const world = createWorld(settings);
+  const { width, height } = world.map;
+  const corners = [
+    [4, 4],
+    [width - 5, height - 5],
+    [width - 5, 4],
+    [4, height - 5],
+  ];
+  for (const player of world.players) {
+    const [cx, cy] = corners[player.id % corners.length];
+    const kind = FACTIONS[player.faction].worker;
+    for (let i = 0; i < STARTING_WORKERS; i++) {
+      spawnUnit(world, {
+        kind,
+        owner: player.id,
+        x: (cx + i) * TILE + TILE / 2,
+        y: cy * TILE + TILE / 2,
+      });
+    }
+  }
+  return world;
+}
+
+/**
+ * Groups commands by tick so each tick can fetch its own in O(1).
+ *
+ * @param {import("./commands.mjs").Command[]} commands
+ * @returns {Map<number, import("./commands.mjs").Command[]>}
+ */
+export function commandsByTick(commands) {
+  const byTick = new Map();
+  for (const command of commands) {
+    const list = byTick.get(command.tick);
+    if (list) list.push(command);
+    else byTick.set(command.tick, [command]);
+  }
+  return byTick;
+}
+
+/**
+ * Plays a match record from tick 0 and returns the final world.
+ *
+ * @param {MatchRecord} record
+ */
+export function playRecord(record) {
+  if (record.version !== SIM_VERSION) {
+    throw new Error(
+      `Record is for sim version ${record.version}; this is version ${SIM_VERSION}`,
+    );
+  }
+  const world = startMatch(record.settings);
+  const byTick = commandsByTick(record.commands);
+  while (world.tick < record.ticks) step(world, byTick.get(world.tick));
+  return world;
+}
+
+/**
+ * Replays a record and checks it still produces its stored hash.
+ *
+ * @param {MatchRecord} record
+ * @returns {{ ok: boolean, expected?: string, actual: string }}
+ */
+export function verifyRecord(record) {
+  const actual = hashWorld(playRecord(record));
+  return { ok: actual === record.hash, expected: record.hash, actual };
+}

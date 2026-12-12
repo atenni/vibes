@@ -9,3 +9,38 @@ Thing, while fire ants spread across the map.
 Remove that tag to publish.
 
 The phased plan lives in `llm/wombattle-plan.md` (git-ignored).
+
+## How the code is organised
+
+Dependencies point one way: `ui/` → `render/` → `sim/` ← `data/`. Nothing in
+`sim/` or `data/` touches the browser, so Node tests all of it.
+
+| Path                | Purpose                                                         |
+| ------------------- | --------------------------------------------------------------- |
+| `data/tuning.mjs`   | Every balance number, with a comment on its intent              |
+| `data/factions.mjs` | Factions as data, so any faction can be played by a human or AI |
+| `sim/world.mjs`     | The complete match state: plain, JSON-safe, sorted by entity id |
+| `sim/commands.mjs`  | The only way to change the world; validated inside the sim      |
+| `sim/tick.mjs`      | The fixed-step loop: commands, then systems in a fixed order    |
+| `sim/systems/`      | One design concept per file, each opening with a design note    |
+| `sim/fixed.mjs`     | Integer maths, because floats risk desyncs                      |
+| `sim/rng.mjs`       | Seeded randomness stored in the world                           |
+| `sim/hash.mjs`      | World fingerprints for desync detection and replay checks       |
+| `sim/match.mjs`     | Matches as data: settings + commands = a replay                 |
+
+Each file opens with a short design note explaining the concept it implements
+and why it's built that way; start with `sim/world.mjs`.
+
+### Determinism rules
+
+The simulation is built for lockstep multiplayer, even while it's single player:
+every machine runs the same simulation from the same commands.
+
+1. Fixed 10 Hz ticks; the renderer interpolates.
+2. Randomness only from `sim/rng.mjs`, never `Math.random`.
+3. Integers only in world state (`hashWorld` throws on floats).
+4. Always iterate in entity id order.
+5. Change state only through commands.
+
+`sim/determinism.test.mjs` replays long random command streams to enforce this.
+Run the tests with `node --test wombattle/`.
