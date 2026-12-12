@@ -5,34 +5,107 @@
 // matter, in this order:
 //
 // 1. **Responsiveness.** A unit should visibly start moving on the next tick.
-//    In multiplayer, input delay is hidden with an immediate local
-//    acknowledgement (a click marker or a voice line), not by moving early.
-// 2. **Predictability.** The same order should always produce the same route.
-//    Here that's guaranteed by integer maths (sim/fixed.mjs).
-// 3. **Plausibility.** Routing round obstacles (Phase 3: A* pathfinding) and
-//    not stacking on top of each other (Phase 3: separation).
+//    (In multiplayer, input delay is hidden with an instant local
+//    acknowledgement, such as a tap marker or a voice line, not by moving
+//    early.)
+// 2. **Predictability.** The same order always produces the same route
+//    (A* in sim/path.mjs, integer maths in sim/fixed.mjs).
+// 3. **Plausibility.** Units walk round obstacles and don't stack into one
+//    blob.
 //
-// For now units walk in a straight line. Speed is a *tuning* lever: it sets
-// how long gathering trips take (economy), how quickly armies cross the map
-// (aggression) and how easily a unit escapes (micro).
+// A move order carries its waypoints, computed once when the command is
+// applied. Each tick a unit steps towards its next waypoint at its speed.
+//
+// **Separation** keeps units apart: any two units closer than their combined
+// radius are each pushed half the overlap away from each other. It's the
+// simplest of Craig Reynolds' "boids" steering rules. Units never block each
+// other's paths (see sim/grid.mjs), so a crowd squeezes through a gap rather
+// than jamming in it. Pushes that would shove a unit into a tree or the
+// water are dropped.
+//
+// Speed is a key *tuning* lever: it sets how long gathering trips take
+// (economy), how quickly armies cross the map (aggression) and how easily a
+// unit escapes (micro).
 
 import { unitDef } from "../../data/factions.mjs";
-import { stepTowards } from "../fixed.mjs";
+import { TILE } from "../../data/tuning.mjs";
+import { div, isqrt, stepTowards } from "../fixed.mjs";
+import { buildGrid, isOpen } from "../grid.mjs";
+import { isUnit } from "../world.mjs";
+
+/** How close units may get before separation pushes them apart. */
+export const UNIT_RADIUS = Math.round(TILE * 0.28);
 
 /** @param {import("../world.mjs").World} world */
 export function movementSystem(world) {
   for (const unit of world.entities) {
     const order = unit.order;
     if (order?.type !== "move") continue;
-    const next = stepTowards(
-      unit.x,
-      unit.y,
-      order.x,
-      order.y,
-      unitDef(unit.kind).speed,
-    );
-    unit.x = next.x;
-    unit.y = next.y;
-    if (next.arrived) unit.order = null;
+    let budget = unitDef(unit.kind).speed;
+    // Spend the whole step, even across waypoints, so units don't slow down
+    // at every corner.
+    while (budget > 0 && order.path.length > 0) {
+      const [wx, wy] = order.path[0];
+      const before = { x: unit.x, y: unit.y };
+      const next = stepTowards(unit.x, unit.y, wx, wy, budget);
+      unit.x = next.x;
+      unit.y = next.y;
+      if (!next.arrived) break;
+      budget -= isqrt((next.x - before.x) ** 2 + (next.y - before.y) ** 2);
+      order.path.shift();
+    }
+    if (order.path.length === 0) unit.order = null;
+  }
+  separate(world);
+}
+
+/**
+ * Pushes overlapping units apart. O(n²), which is fine for the few dozen
+ * units a phone-sized match has; a spatial grid would replace it if needed.
+ */
+function separate(world) {
+  const units = world.entities.filter(isUnit);
+  if (units.length < 2) return;
+  const grid = buildGrid(world);
+  const min = UNIT_RADIUS * 2;
+  /** Accumulate pushes first, then apply, so the result doesn't depend on
+   * which pair was looked at first. */
+  const pushX = new Array(units.length).fill(0);
+  const pushY = new Array(units.length).fill(0);
+  for (let i = 0; i < units.length; i++) {
+    for (let j = i + 1; j < units.length; j++) {
+      const a = units[i];
+      const b = units[j];
+      let dx = b.x - a.x;
+      let dy = b.y - a.y;
+      if (Math.abs(dx) >= min || Math.abs(dy) >= min) continue;
+      let d = isqrt(dx * dx + dy * dy);
+      if (d >= min) continue;
+      if (d === 0) {
+        // Exactly on top of each other: split along a direction derived from
+        // their ids, so it's deterministic but not always the same axis.
+        dx = ((a.id * 7 + b.id * 3) % 5) - 2 || 1;
+        dy = ((a.id * 3 + b.id * 7) % 5) - 2;
+        d = isqrt(dx * dx + dy * dy);
+      }
+      // Each moves a quarter of the overlap per tick: gentle enough that
+      // crowds settle smoothly instead of jittering.
+      const overlap = min - d;
+      const px = div(dx * overlap, d * 4);
+      const py = div(dy * overlap, d * 4);
+      pushX[i] -= px;
+      pushY[i] -= py;
+      pushX[j] += px;
+      pushY[j] += py;
+    }
+  }
+  for (let i = 0; i < units.length; i++) {
+    const u = units[i];
+    const nx = u.x + pushX[i];
+    const ny = u.y + pushY[i];
+    if (isOpen(grid, Math.floor(nx / TILE), Math.floor(ny / TILE))) {
+      u.x = nx;
+      u.y = ny;
+    }
   }
 }

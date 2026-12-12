@@ -95,6 +95,36 @@ body {
   touch-action: none;
 }
 
+.actions {
+  position: fixed;
+  top: calc(var(--safe-t) + 8px);
+  right: calc(var(--safe-r) + 8px);
+  display: flex;
+  gap: 6px;
+}
+
+.actions button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid rgb(244 231 200 / 0.2);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  touch-action: manipulation;
+}
+
+.actions button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--bg);
+}
+
+.actions button[hidden] {
+  display: none;
+}
+
 .hud-footer {
   left: calc(var(--safe-l) + 8px);
   bottom: calc(var(--safe-b) + 8px);

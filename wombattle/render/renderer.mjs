@@ -3,7 +3,7 @@
 // Design note: the renderer is a *view* of the simulation. It reads the
 // world and never changes it, so it can run at any frame rate, skip frames
 // on a slow phone, or be replaced entirely (Phase 8) without affecting the
-// game. Three classic isometric techniques live here:
+// game. Four classic techniques live here:
 //
 // 1. **Culling.** Only tiles and entities inside the visible rectangle are
 //    drawn. A 48 × 48 map has 2,304 tiles, but a phone shows a few hundred.
@@ -12,16 +12,24 @@
 //    ones. Shadows go in a separate pass first so they never darken a
 //    neighbour's body.
 // 3. **Sprite picking.** While drawing, each entity's on-screen box is
-//    recorded. A tap is tested against those boxes front-to-back, so you
-//    select what you see, even a unit half-hidden behind a tree.
+//    recorded. A tap is tested against those boxes, so you select what you
+//    see, even a unit half-hidden behind a tree. Units win over scenery when
+//    both are under the finger: you almost always meant the wombat.
+// 4. **Interpolation.** The simulation moves units 10 times a second; the
+//    screen refreshes 60-120 times. Drawing each unit part-way between its
+//    previous and current tick position (`alpha`, 0..1) makes 10 Hz motion
+//    look smooth. The cost is that what you see is up to one tick (100 ms)
+//    behind the simulation, which nobody notices in an RTS.
 //
 // Drawing happens in iso pixels: the canvas transform applies the camera and
 // device pixel ratio, so sprite code never thinks about either.
 
 import { TERRAIN } from "../data/terrain.mjs";
 import { TILE } from "../data/tuning.mjs";
+import { isUnit } from "../sim/world.mjs";
 import { visibleIsoRect } from "./camera.mjs";
 import { depthKey, TILE_H, TILE_W, toIso } from "./iso.mjs";
+import { drawDebug } from "./overlay.mjs";
 import {
   drawEntity,
   drawSelection,
@@ -30,7 +38,7 @@ import {
 } from "./sprites.mjs";
 
 /** Two shades per terrain, chosen per tile by a hash, for a little texture. */
-const TERRAIN_COLOURS = {
+export const TERRAIN_COLOURS = {
   grass: ["#8a9a4b", "#82934a"],
   dry: ["#b3a25a", "#aa9a52"],
   dirt: ["#b7764a", "#ad6c40"],
@@ -44,18 +52,31 @@ const BACKGROUND = "#1b1a14";
 const MIN_TOUCH = 44;
 
 /**
- * @param {HTMLCanvasElement} canvas
+ * @typedef {object} View
+ * @property {number} time       Milliseconds, for animation.
+ * @property {number} alpha      0..1, how far between the last two ticks.
+ * @property {Map<number, { x: number, y: number }>} prev  Positions at the previous tick.
+ * @property {Set<number>} selected  Own selected units.
+ * @property {number | null} inspect  Something being looked at.
+ * @property {{ tx: number, ty: number } | null} selectedTile
+ * @property {{ x: number, y: number, at: number } | null} marker  Last move target (sub-tiles).
+ * @property {{ x0: number, y0: number, x1: number, y1: number } | null} box  Screen pixels.
+ * @property {boolean} debug
  */
+
+/** @param {HTMLCanvasElement} canvas */
 export function createRenderer(canvas) {
   const ctx = /** @type {CanvasRenderingContext2D} */ (canvas.getContext("2d"));
-  /** @type {{ id: number, minX: number, maxX: number, minY: number, maxY: number }[]} */
+  /** @type {{ id: number, unit: boolean, minX: number, maxX: number, minY: number, maxY: number }[]} */
   let hitBoxes = [];
+  /** Where each entity's feet were drawn last frame, in iso pixels. */
+  let feet = new Map();
   let zoom = 1;
 
   /**
    * @param {import("../sim/world.mjs").World} world
    * @param {import("./camera.mjs").Camera} cam
-   * @param {{ time: number, selectedId?: number | null, selectedTile?: { tx: number, ty: number } | null }} view
+   * @param {View} view
    */
   function draw(world, cam, view) {
     const dpr = window.devicePixelRatio || 1;
@@ -85,7 +106,22 @@ export function createRenderer(canvas) {
     drawTerrain(world, rect, view.time);
     if (view.selectedTile)
       outlineTile(view.selectedTile.tx, view.selectedTile.ty);
-    drawEntities(world, rect, view.selectedId ?? null);
+    if (view.marker) drawMarker(view.marker, view.time);
+    drawEntities(world, rect, view);
+    if (view.debug) drawDebug(ctx, world, view, cam.zoom);
+
+    if (view.box) {
+      // The selection box is drawn in screen space, on top of everything.
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const { x0, y0, x1, y1 } = view.box;
+      const x = Math.min(x0, x1);
+      const y = Math.min(y0, y1);
+      ctx.fillStyle = "rgba(255, 255, 255, 0.12)";
+      ctx.fillRect(x, y, Math.abs(x1 - x0), Math.abs(y1 - y0));
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x + 0.5, y + 0.5, Math.abs(x1 - x0), Math.abs(y1 - y0));
+    }
   }
 
   function drawTerrain(world, rect, time) {
@@ -102,8 +138,7 @@ export function createRenderer(canvas) {
           continue;
         const key = TERRAIN[terrain[ty * width + tx]].key;
         const shades = TERRAIN_COLOURS[key];
-        const shade = shades[(tx * 7 + ty * 13) % 3 === 0 ? 1 : 0];
-        diamond(top.x, top.y, shade);
+        diamond(top.x, top.y, shades[(tx * 7 + ty * 13) % 3 === 0 ? 1 : 0]);
         if (key === "water" && (tx * 3 + ty * 5) % 7 === 0) {
           // A slow glint drifting across the billabong.
           const phase = Math.sin(time / 900 + tx + ty * 2);
@@ -145,10 +180,29 @@ export function createRenderer(canvas) {
     ctx.stroke();
   }
 
-  function drawEntities(world, rect, selectedId) {
+  /** A shrinking ring where units were last sent: instant feedback that the
+   * order was understood, even before the next tick moves anyone. */
+  function drawMarker(marker, time) {
+    const age = (time - marker.at) / 600;
+    if (age >= 1) return;
+    const p = toIso(marker.x, marker.y);
+    const r = 14 * (1 - age * 0.6);
+    ctx.beginPath();
+    ctx.ellipse(p.x, p.y, r, r / 2, 0, 0, Math.PI * 2);
+    ctx.strokeStyle = `rgba(140, 255, 140, ${1 - age})`;
+    ctx.lineWidth = 2 / zoom;
+    ctx.stroke();
+  }
+
+  function drawEntities(world, rect, view) {
     const visible = [];
+    feet = new Map();
     for (const e of world.entities) {
-      const p = toIso(e.x, e.y);
+      const before = view.prev.get(e.id);
+      const x = before ? before.x + (e.x - before.x) * view.alpha : e.x;
+      const y = before ? before.y + (e.y - before.y) * view.alpha : e.y;
+      const p = toIso(x, y);
+      feet.set(e.id, p);
       if (
         p.x < rect.minX ||
         p.x > rect.maxX ||
@@ -156,7 +210,7 @@ export function createRenderer(canvas) {
         p.y > rect.maxY + 60
       )
         continue;
-      visible.push({ e, p, depth: depthKey(e.x, e.y) });
+      visible.push({ e, p, depth: depthKey(x, y) });
     }
     visible.sort((a, b) => a.depth - b.depth || a.e.id - b.e.id);
 
@@ -164,7 +218,13 @@ export function createRenderer(canvas) {
       ctx.save();
       ctx.translate(p.x, p.y);
       drawShadow(ctx, shadowRadius(e.kind));
-      if (e.id === selectedId) drawSelection(ctx, shadowRadius(e.kind) + 4);
+      if (view.selected.has(e.id)) drawSelection(ctx, shadowRadius(e.kind) + 4);
+      else if (e.id === view.inspect)
+        drawSelection(
+          ctx,
+          shadowRadius(e.kind) + 4,
+          "rgba(255, 230, 150, 0.9)",
+        );
       ctx.restore();
     }
 
@@ -175,10 +235,14 @@ export function createRenderer(canvas) {
       ctx.translate(p.x, p.y);
       const size = drawEntity(ctx, e);
       ctx.restore();
-      const halfW = Math.max(size.w / 2, minHalf);
-      const extraH = Math.max(0, minHalf * 2 - size.h) / 2;
+      // Small things get a finger-sized box; units only, so a forest doesn't
+      // become one big tap target.
+      const unit = isUnit(e);
+      const halfW = unit ? Math.max(size.w / 2, minHalf) : size.w / 2;
+      const extraH = unit ? Math.max(0, minHalf * 2 - size.h) / 2 : 0;
       hitBoxes.push({
         id: e.id,
+        unit,
         minX: p.x - halfW,
         maxX: p.x + halfW,
         minY: p.y - size.h - extraH,
@@ -188,19 +252,30 @@ export function createRenderer(canvas) {
   }
 
   /**
-   * The id of the front-most entity drawn under an iso-pixel point in the
-   * last frame, or null.
+   * The entity drawn under an iso-pixel point in the last frame, or null.
+   * Units first, front-most first; then scenery.
    */
   function pick(ix, iy) {
-    for (let i = hitBoxes.length - 1; i >= 0; i--) {
-      const b = hitBoxes[i];
-      if (ix >= b.minX && ix <= b.maxX && iy >= b.minY && iy <= b.maxY)
-        return b.id;
+    for (const wantUnit of [true, false]) {
+      for (let i = hitBoxes.length - 1; i >= 0; i--) {
+        const b = hitBoxes[i];
+        if (b.unit !== wantUnit) continue;
+        if (ix >= b.minX && ix <= b.maxX && iy >= b.minY && iy <= b.maxY)
+          return b.id;
+      }
     }
     return null;
   }
 
-  return { draw, pick };
-}
+  /** Ids of entities whose feet were drawn inside an iso-pixel rectangle. */
+  function pickBox(minX, minY, maxX, maxY) {
+    const ids = [];
+    for (const [id, p] of feet) {
+      if (p.x >= minX && p.x <= maxX && p.y >= minY && p.y <= maxY)
+        ids.push(id);
+    }
+    return ids;
+  }
 
-export { TERRAIN_COLOURS };
+  return { draw, pick, pickBox };
+}
