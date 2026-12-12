@@ -19,24 +19,33 @@
     <meta name="keywords" content="game, strategy" />
     <!-- Draft: deployed but hidden from the homepage. Remove to publish. -->
     <meta name="robots" content="noindex" />
-    <meta name="theme-color" content="#2a2117" />
+    <meta name="theme-color" content="#1b1a14" />
     <meta name="color-scheme" content="dark" />
     <link rel="icon" type="image/svg+xml" href="icon.svg" />
     <link rel="stylesheet" href="style.css" />
+    <script type="module" src="app.mjs"></script>
     <script type="module" src="../version.mjs"></script>
   </head>
   <body>
-    <main>
-      <img src="icon.svg" alt="" width="96" height="96" />
-      <h1>Wombattle</h1>
-      <p>
-        A bush RTS in the making. Wombats, bin chickens and fire ants coming
-        soon.
-      </p>
-      <p class="muted">Draft · work in progress</p>
-    </main>
-    <footer>
+    <canvas id="view" aria-label="Wombattle map"></canvas>
+
+    <header class="hud-top">
+      <span class="title">Wombattle</span>
+      <span id="seed" class="seed"></span>
+    </header>
+
+    <p id="info" class="info" role="status" hidden></p>
+
+    <canvas id="minimap" class="minimap" aria-label="Minimap"></canvas>
+
+    <div class="rotate" aria-live="polite">
+      <img src="icon.svg" alt="" width="72" height="72" />
+      <p>Turn your phone sideways to play.</p>
+    </div>
+
+    <footer class="hud-footer">
       <a href="../">← Vibes</a>
+      <span>Draft</span>
       <span><a data-version hidden></a></span>
     </footer>
   </body>
