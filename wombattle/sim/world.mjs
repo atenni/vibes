@@ -33,7 +33,8 @@ export const SIM_VERSION = 1;
  */
 
 /**
- * @typedef {{ type: "move", x: number, y: number }} Order
+ * @typedef {{ type: "move", path: [number, number][] }} Order
+ *   `path` holds the remaining waypoints in sub-tile units.
  *
  * Every entity has the first five fields; the rest depend on what it is.
  * Units have hp and an order, resource nodes have an amount left.
@@ -48,6 +49,11 @@ export const SIM_VERSION = 1;
  * @property {Order | null} [order] What a unit is currently doing.
  * @property {number} [amount]    Resource left in a node.
  */
+
+/** True for things that can take orders. Resource nodes have no `order`. */
+export function isUnit(entity) {
+  return "order" in entity;
+}
 
 /** Owner id for things that belong to nobody: trees, junk, wildlife. */
 export const NATURE = -1;

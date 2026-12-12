@@ -21,7 +21,8 @@ test("a move command walks a unit to its target and then clears the order", () =
   step(world, [
     { tick: 0, player: 0, type: "move", units: [wombat.id], ...target },
   ]);
-  assert.deepEqual(wombat.order, { type: "move", ...target });
+  assert.equal(wombat.order.type, "move");
+  assert.deepEqual(wombat.order.path.at(-1), [target.x, target.y]);
   for (let i = 0; i < 200 && wombat.order; i++) step(world);
   assert.equal(wombat.order, null);
   assert.deepEqual([wombat.x, wombat.y], [target.x, target.y]);
@@ -95,5 +96,5 @@ test("players' commands apply in player order, whatever order they arrive in", (
     { tick: 0, player: 0, type: "move", units: [wombat.id], x: 100, y: 100 },
     { tick: 0, player: 0, type: "move", units: [wombat.id], x: 200, y: 200 },
   ]);
-  assert.equal(wombat.order.x, 200);
+  assert.deepEqual(wombat.order.path.at(-1), [200, 200]);
 });

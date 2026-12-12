@@ -13,14 +13,21 @@ Remove that tag to publish.
 Serve the repository root (for example `python3 -m http.server`) and open
 `/wombattle/`. Add `?seed=42` to replay a particular map.
 
-- **Phone:** landscape. Drag to pan, pinch to zoom, tap to inspect, tap the
-  minimap to jump.
-- **Desktop:** drag or arrow keys/WASD to pan, wheel or `+`/`-` to zoom,
-  trackpad pinch works too.
+| Action          | Touch (landscape)             | Mouse / keyboard                |
+| --------------- | ----------------------------- | ------------------------------- |
+| Select a wombat | tap it                        | left-click                      |
+| Box select      | hold still, then drag         | left-drag                       |
+| Move selected   | tap the ground (or a tree)    | right-click                     |
+| Select all      | **All** button                | `,`                             |
+| Deselect        | **✕** button, or an empty box | `Esc`                           |
+| Pan             | drag                          | right-drag, arrows or WASD      |
+| Zoom            | pinch                         | wheel, trackpad pinch, `+`/`-`  |
+| Jump            | tap the minimap               | click the minimap               |
+| Debug overlay   | **Debug** button              | `` ` ``, or `?debug` in the URL |
 
-So far you can explore a generated map; units can't be commanded yet.
-
-The phased plan lives in `llm/wombattle-plan.md` (git-ignored).
+So far wombats can walk round the map; gathering arrives in the next phase. In
+the browser console, `wombattle.replay()` returns a record that reproduces the
+current match exactly.
 
 ## How the code is organised
 
