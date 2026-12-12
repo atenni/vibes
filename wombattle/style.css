@@ -1,19 +1,27 @@
 :root {
-  --bg: #2a2117;
+  --bg: #1b1a14;
+  --panel: rgb(30 22 14 / 0.88);
   --ink: #f4e7c8;
   --muted: #b9a782;
   --accent: #e2b34a;
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
   color-scheme: dark;
 }
 
 * {
   box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
 }
 
 html,
 body {
   margin: 0;
-  min-height: 100%;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
   background: var(--bg);
   color: var(--ink);
   font-family:
@@ -21,48 +29,101 @@ body {
     -apple-system,
     "Segoe UI",
     sans-serif;
+  /* The game handles every gesture itself: no browser zoom, scroll,
+     selection or long-press callouts. */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
-body {
-  display: grid;
-  grid-template-rows: 1fr auto;
-  min-height: 100dvh;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right)
-    env(safe-area-inset-bottom) env(safe-area-inset-left);
+#view {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 
-main {
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 0.5rem;
-  padding: 2rem;
-  text-align: center;
+.hud-top,
+.hud-footer,
+.info,
+.minimap {
+  position: fixed;
+  background: var(--panel);
+  border-radius: 8px;
 }
 
-h1 {
-  margin: 0.5rem 0 0;
+.hud-top {
+  top: calc(var(--safe-t) + 8px);
+  left: calc(var(--safe-l) + 8px);
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  padding: 6px 12px;
+  pointer-events: none;
+}
+
+.title {
   color: var(--accent);
-  font-size: 2.5rem;
+  font-weight: 700;
 }
 
-p {
+.seed {
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.info {
   margin: 0;
-  max-width: 32ch;
+  bottom: calc(var(--safe-b) + 8px);
+  left: 50%;
+  translate: -50% 0;
+  padding: 8px 14px;
+  font-size: 0.9rem;
+  pointer-events: none;
+  white-space: nowrap;
 }
 
-.muted,
-footer {
+.minimap {
+  right: calc(var(--safe-r) + 8px);
+  bottom: calc(var(--safe-b) + 8px);
+  width: 168px;
+  height: 92px;
+  padding: 0;
+  touch-action: none;
+}
+
+.hud-footer {
+  left: calc(var(--safe-l) + 8px);
+  bottom: calc(var(--safe-b) + 8px);
+  display: flex;
+  gap: 10px;
+  padding: 6px 10px;
+  font-size: 0.75rem;
   color: var(--muted);
 }
 
-footer {
-  display: flex;
-  justify-content: space-between;
-  padding: 1rem;
-  font-size: 0.875rem;
+.hud-footer a {
+  color: inherit;
 }
 
-footer a {
-  color: inherit;
+/* Landscape-only: in portrait on a phone, ask for a rotation. */
+.rotate {
+  position: fixed;
+  inset: 0;
+  display: none;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  padding: 24px;
+  background: var(--bg);
+  text-align: center;
+}
+
+@media (orientation: portrait) and (max-width: 700px) {
+  .rotate {
+    display: grid;
+  }
 }

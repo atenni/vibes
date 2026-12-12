@@ -8,6 +8,18 @@ Thing, while fire ants spread across the map.
 `<meta name="robots" content="noindex">`. Open `/wombattle/` directly to test.
 Remove that tag to publish.
 
+## Try it
+
+Serve the repository root (for example `python3 -m http.server`) and open
+`/wombattle/`. Add `?seed=42` to replay a particular map.
+
+- **Phone:** landscape. Drag to pan, pinch to zoom, tap to inspect, tap the
+  minimap to jump.
+- **Desktop:** drag or arrow keys/WASD to pan, wheel or `+`/`-` to zoom,
+  trackpad pinch works too.
+
+So far you can explore a generated map; units can't be commanded yet.
+
 The phased plan lives in `llm/wombattle-plan.md` (git-ignored).
 
 ## How the code is organised

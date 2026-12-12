@@ -18,10 +18,10 @@ import { TILE } from "../data/tuning.mjs";
 import { FACTIONS } from "../data/factions.mjs";
 import { hashWorld } from "./hash.mjs";
 import { step } from "./tick.mjs";
-import { createWorld, SIM_VERSION, spawnUnit } from "./world.mjs";
+import { generateMap } from "./map.mjs";
+import { createWorld, SIM_VERSION, spawnNode, spawnUnit } from "./world.mjs";
 
-/** Workers each player starts with. Placeholder until the map generator
- * (Phase 2) chooses proper start positions. */
+/** Workers each player starts with, gathered round their start tile. */
 const STARTING_WORKERS = 3;
 
 /**
@@ -34,33 +34,47 @@ const STARTING_WORKERS = 3;
  */
 
 /**
- * Builds the tick-0 world for a match: the empty world plus each player's
- * starting units. Players start in opposite corners, inset from the edge.
+ * Builds the tick-0 world for a match: generate the map from the seed, then
+ * add resource nodes and each player's starting units.
  *
  * @param {import("./world.mjs").MatchSettings} settings
  */
 export function startMatch(settings) {
   const world = createWorld(settings);
-  const { width, height } = world.map;
-  const corners = [
-    [4, 4],
-    [width - 5, height - 5],
-    [width - 5, 4],
-    [4, height - 5],
-  ];
+  const map = generateMap({
+    width: world.map.width,
+    height: world.map.height,
+    players: world.players.length,
+    seed: settings.seed,
+  });
+  world.map.terrain = map.terrain;
+  const centre = (tile) => tile * TILE + TILE / 2;
+  for (const node of map.nodes) {
+    spawnNode(world, { kind: node.kind, x: centre(node.x), y: centre(node.y) });
+  }
   for (const player of world.players) {
-    const [cx, cy] = corners[player.id % corners.length];
+    const start = map.starts[player.id];
     const kind = FACTIONS[player.faction].worker;
     for (let i = 0; i < STARTING_WORKERS; i++) {
       spawnUnit(world, {
         kind,
         owner: player.id,
-        x: (cx + i) * TILE + TILE / 2,
-        y: cy * TILE + TILE / 2,
+        x: centre(start.x + i - 1),
+        y: centre(start.y + 1),
       });
     }
   }
   return world;
+}
+
+/** The start tile of each player, recomputed from settings (cheap, pure). */
+export function startTiles(settings) {
+  return generateMap({
+    width: settings.map.width,
+    height: settings.map.height,
+    players: settings.players.length,
+    seed: settings.seed,
+  }).starts;
 }
 
 /**

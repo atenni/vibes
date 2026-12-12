@@ -17,6 +17,7 @@
 // fast enough, and it's much easier to read in a debugger.
 
 import { FACTIONS, unitDef } from "../data/factions.mjs";
+import { RESOURCE_NODES } from "../data/resources.mjs";
 import { STARTING_RESOURCES, TILE } from "../data/tuning.mjs";
 import { createRng } from "./rng.mjs";
 
@@ -34,15 +35,22 @@ export const SIM_VERSION = 1;
 /**
  * @typedef {{ type: "move", x: number, y: number }} Order
  *
+ * Every entity has the first five fields; the rest depend on what it is.
+ * Units have hp and an order, resource nodes have an amount left.
+ *
  * @typedef {object} Entity
  * @property {number} id
- * @property {string} kind        e.g. "wombat"; looked up in data/.
- * @property {number} owner       Player id.
+ * @property {string} kind        e.g. "wombat" or "gum"; looked up in data/.
+ * @property {number} owner       Player id, or NATURE for unowned things.
  * @property {number} x           Sub-tile units.
  * @property {number} y
- * @property {number} hp
- * @property {Order | null} order What the entity is currently doing.
+ * @property {number} [hp]
+ * @property {Order | null} [order] What a unit is currently doing.
+ * @property {number} [amount]    Resource left in a node.
  */
+
+/** Owner id for things that belong to nobody: trees, junk, wildlife. */
+export const NATURE = -1;
 
 /**
  * @typedef {object} World
@@ -50,7 +58,8 @@ export const SIM_VERSION = 1;
  * @property {number} tick
  * @property {import("./rng.mjs").RngState} rng
  * @property {number} nextId
- * @property {{ width: number, height: number }} map   Size in tiles.
+ * @property {{ width: number, height: number, terrain: number[] }} map
+ *   Size in tiles; terrain ids (data/terrain.mjs), row-major.
  * @property {Player[]} players
  * @property {Entity[]} entities  Sorted by id.
  */
@@ -80,7 +89,11 @@ export function createWorld(settings) {
     tick: 0,
     rng: createRng(settings.seed),
     nextId: 1,
-    map: { width: settings.map.width, height: settings.map.height },
+    map: {
+      width: settings.map.width,
+      height: settings.map.height,
+      terrain: new Array(settings.map.width * settings.map.height).fill(0),
+    },
     players: settings.players.map((p, id) => ({
       id,
       faction: p.faction,
@@ -110,6 +123,35 @@ export function spawnUnit(world, { kind, owner, x, y }) {
   };
   world.entities.push(entity);
   return entity;
+}
+
+/**
+ * Adds a resource node, full. Coordinates are sub-tile units.
+ *
+ * @param {World} world
+ * @param {{ kind: string, x: number, y: number }} props
+ */
+export function spawnNode(world, { kind, x, y }) {
+  const def = RESOURCE_NODES[kind];
+  if (!def) throw new Error(`Unknown resource node ${kind}`);
+  /** @type {Entity} */
+  const entity = {
+    id: world.nextId++,
+    kind,
+    owner: NATURE,
+    x,
+    y,
+    amount: def.amount,
+  };
+  world.entities.push(entity);
+  return entity;
+}
+
+/** Terrain id at a tile, or -1 off the map. */
+export function terrainAt(world, tx, ty) {
+  const { width, height, terrain } = world.map;
+  if (tx < 0 || ty < 0 || tx >= width || ty >= height) return -1;
+  return terrain[ty * width + tx];
 }
 
 /**
