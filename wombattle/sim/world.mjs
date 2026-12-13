@@ -53,7 +53,8 @@ export const SIM_VERSION = 2;
  * @property {number} dropoff     Building id while returning.
  * @property {number} progress    Ticks worked towards the next unit.
  * @property {[number, number][]} path
- * @typedef {{ type: "build", target: number, path: [number, number][] }} BuildOrder
+ * @typedef {{ type: "build", target: number, path: [number, number][], resume: { target: number, water: [number, number] | null } | null }} BuildOrder
+ *   `resume` is what the builder was gathering before, to go back to after.
  * @typedef {MoveOrder | GatherOrder | BuildOrder} Order
  */
 

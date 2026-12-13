@@ -93,18 +93,23 @@ const MAX_ALTERNATIVES = 6;
  */
 export function orderGather(world, grid, unit, target) {
   if (Array.isArray(target)) {
-    const f = { tx: target[0], ty: target[1], size: 1 };
-    const path = pathBeside(grid, unit, f);
-    if (!path) return false;
-    assignGather(unit, {
-      resource: "water",
-      id: 0,
-      water: target,
-      kind: "water",
-      f,
-      path,
-    });
-    return true;
+    // Tapping the middle of the billabong means "fetch water": use the
+    // shoreline tiles nearest the tap, as the middle can't be reached.
+    for (const [tx, ty] of shoreNear(world, grid, target[0], target[1])) {
+      const f = { tx, ty, size: 1 };
+      const path = pathBeside(grid, unit, f);
+      if (!path) continue;
+      assignGather(unit, {
+        resource: "water",
+        id: 0,
+        water: [tx, ty],
+        kind: "water",
+        f,
+        path,
+      });
+      return true;
+    }
+    return false;
   }
   const info = gatherInfo(target, unit.owner);
   if (!info) return false;
@@ -159,6 +164,27 @@ function assignGather(unit, { resource, id, water, kind, f, path }) {
     progress: 0,
     path,
   };
+}
+
+/**
+ * Water tiles with open ground beside them (the shore), nearest to tile
+ * (tx, ty) first, up to MAX_ALTERNATIVES + 1 of them. Ties go to scan
+ * order, so it's deterministic.
+ *
+ * @returns {[number, number][]}
+ */
+function shoreNear(world, grid, tx, ty) {
+  const shore = [];
+  const r = RETARGET_RADIUS;
+  for (let y = ty - r; y <= ty + r; y++) {
+    for (let x = tx - r; x <= tx + r; x++) {
+      if (terrainAt(world, x, y) !== T.water) continue;
+      if (openSides(grid, { tx: x, ty: y, size: 1 }).length === 0) continue;
+      shore.push({ x, y, d: (x - tx) ** 2 + (y - ty) ** 2 });
+    }
+  }
+  shore.sort((a, b) => a.d - b.d);
+  return shore.slice(0, MAX_ALTERNATIVES + 1).map(({ x, y }) => [x, y]);
 }
 
 /**

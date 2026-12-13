@@ -134,3 +134,55 @@ test("formation slots are distinct open tiles, nearest first", () => {
   for (const [x, y] of slots)
     assert.ok(isOpen(grid, Math.floor(x / TILE), Math.floor(y / TILE)));
 });
+
+test("a walker gets past a worker standing in its way", () => {
+  const world = createWorld({
+    seed: 1,
+    map: { width: 12, height: 6 },
+    players: [{ faction: "wombats" }],
+  });
+  world.map.terrain.fill(T.grass);
+  const tree = spawnNode(world, { kind: "gum", x: centre(5), y: centre(1) });
+  const worker = spawnUnit(world, {
+    kind: "wombat",
+    owner: 0,
+    x: centre(5),
+    y: centre(2),
+  });
+  // A fake "working" order: standing still beside the tree.
+  worker.order = {
+    type: "gather",
+    phase: "work",
+    target: tree.id,
+    water: null,
+    resource: "sticks",
+    nodeKind: "gum",
+    at: [5, 1],
+    dropoff: 0,
+    progress: 0,
+    path: [],
+  };
+  worker.order.progress = -1e6; // never finishes a load during the test
+  const walker = spawnUnit(world, {
+    kind: "wombat",
+    owner: 0,
+    x: centre(8),
+    y: centre(2),
+  });
+  step(world, [
+    {
+      tick: 0,
+      player: 0,
+      type: "move",
+      units: [walker.id],
+      x: centre(1),
+      y: centre(2),
+    },
+  ]);
+  runUntilIdle(world, [walker], 300);
+  assert.equal(walker.order, null, "walker is stuck");
+  assert.ok(
+    Math.abs(walker.x - centre(1)) < TILE &&
+      Math.abs(walker.y - centre(2)) < TILE,
+  );
+});

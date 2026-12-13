@@ -114,6 +114,18 @@ test("when a node runs out, workers move on to the nearest similar one", () => {
   );
 });
 
+test("tapping the middle of the billabong fetches water from the nearest shore", () => {
+  const { world, wombat, player } = setup();
+  for (let y = 0; y < 12; y++)
+    for (let x = 9; x < 14; x++) world.map.terrain[y * 16 + x] = T.water;
+  run(world, 600, [
+    { type: "gather", units: [wombat.id], x: centre(11), y: centre(5) },
+  ]);
+  assert.equal(wombat.order?.resource, "water");
+  assert.deepEqual(wombat.order.water, [9, 5], "nearest shore tile to the tap");
+  assert.ok(player.resources.water >= CARRY_CAPACITY);
+});
+
 test("water comes from the billabong", () => {
   const { world, wombat, player } = setup();
   for (let y = 0; y < 12; y++) world.map.terrain[y * 16 + 10] = T.water;
@@ -326,4 +338,18 @@ test("you can't gather from, train in or rally someone else's building", () => {
     { tick: 0, player: 0, type: "rally", building: theirDen.id, x: 0, y: 0 },
   ]);
   assert.equal(rejected.length, 3);
+});
+
+test("a gatherer who stops to build goes back to gathering afterwards", () => {
+  const { world, wombat } = setup();
+  const tree = spawnNode(world, { kind: "gum", x: centre(9), y: centre(2) });
+  run(world, 40, [{ type: "gather", units: [wombat.id], target: tree.id }]);
+  run(world, 1, [
+    { type: "build", units: [wombat.id], kind: "burrow", tx: 6, ty: 6 },
+  ]);
+  assert.equal(wombat.order.type, "build");
+  run(world, BUILDINGS.burrow.buildTicks + 100);
+  assert.ok(world.entities.find((e) => e.kind === "burrow").done);
+  assert.equal(wombat.order?.type, "gather");
+  assert.equal(wombat.order.target, tree.id);
 });

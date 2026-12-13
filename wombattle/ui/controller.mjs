@@ -2,15 +2,22 @@
 // commands.
 //
 // Design note: this is where "interaction design" lives. The same tap can
-// mean different things depending on what's selected. That's called a
-// *context action*, and it's what lets an RTS work with one finger. The rule
-// is the same on every device, so there's only one thing to learn:
+// mean different things depending on what's selected and what's under the
+// finger. That's called a *context action*, and it's what lets an RTS work
+// with one finger. The rule is the same on every device, so there's only
+// one thing to learn: **a tap does the obvious thing to what's under it.**
 //
-// | Selected     | Click / tap on            | Result                        |
-// | ------------ | ------------------------- | ----------------------------- |
-// | anything     | one of your units         | select it                     |
-// | your units   | the ground, a tree, …     | **move** there                |
-// | nothing      | anything else             | inspect it (info only)        |
+// | Selected        | Tapped                      | Result                        |
+// | --------------- | --------------------------- | ----------------------------- |
+// | anything        | your unit                   | select it                     |
+// | workers         | tree, log, junk, shinies    | **gather** it                 |
+// | workers         | the billabong               | **fetch water**               |
+// | workers         | your garden (finished)      | **farm** it                   |
+// | workers         | your unfinished building    | **help build** it             |
+// | units           | anything else, or ground    | **move** there                |
+// | nothing         | your building               | select it (train, rally)      |
+// | your building   | ground or a resource        | **set its rally point**       |
+// | nothing         | anything else               | inspect it (info only)        |
 //
 // Desktop players also get the conventions they'd expect from any RTS or
 // file manager:
@@ -20,30 +27,34 @@
 // - **Shift, ⌘ or Ctrl + click** adds a unit to the selection or removes it.
 // - **Double-click** a unit selects all of yours of that kind on screen.
 //
-// Later phases add more context actions without changing the shape: click a
-// tree with workers selected to gather, an enemy to attack, a building site
-// to help build.
-//
 // Selection is *UI state*, not game state. It lives here, never in the
 // world, because in multiplayer each player has their own selection and the
 // simulation doesn't care what anybody has selected. Only commands cross the
 // boundary. Everything here is pure, so the rules are unit-tested.
 
-import { getEntity, isUnit } from "../sim/world.mjs";
+import { unitDef } from "../data/factions.mjs";
+import { T } from "../data/terrain.mjs";
+import { TILE } from "../data/tuning.mjs";
+import { gatherInfo } from "../sim/systems/economy.mjs";
+import { getEntity, isBuilding, isUnit, terrainAt } from "../sim/world.mjs";
 
 /**
  * @typedef {object} Selection
- * @property {number[]} units      Own units, sorted by id.
+ * @property {number[]} units        Own units, sorted by id.
+ * @property {number | null} building  An own building.
  * @property {number | null} inspect  Something else being looked at.
  */
 
 /** @returns {Selection} */
 export function emptySelection() {
-  return { units: [], inspect: null };
+  return { units: [], building: null, inspect: null };
 }
 
+const only = (over) => ({ ...emptySelection(), ...over });
+
 /**
- * Drops selected ids that no longer exist (units can die between frames).
+ * Drops selected ids that no longer exist (units can die, trees get chopped
+ * down between frames).
  *
  * @param {import("../sim/world.mjs").World} world
  * @param {Selection} selection
@@ -51,18 +62,35 @@ export function emptySelection() {
  */
 export function pruneSelection(world, selection) {
   const units = selection.units.filter((id) => getEntity(world, id));
-  const inspect =
-    selection.inspect !== null && getEntity(world, selection.inspect)
-      ? selection.inspect
-      : null;
-  if (units.length === selection.units.length && inspect === selection.inspect)
+  const keep = (id) => (id !== null && getEntity(world, id) ? id : null);
+  const building = keep(selection.building);
+  const inspect = keep(selection.inspect);
+  if (
+    units.length === selection.units.length &&
+    building === selection.building &&
+    inspect === selection.inspect
+  ) {
     return selection;
-  return { units, inspect };
+  }
+  return { units, building, inspect };
 }
 
-const isOwnUnit = (entity, player) =>
-  Boolean(entity) && entity.owner === player && isUnit(entity);
+const isOwnUnit = (entity, player) => isUnit(entity) && entity.owner === player;
+const isOwnBuilding = (entity, player) =>
+  isBuilding(entity) && entity.owner === player;
 const sortIds = (ids) => [...new Set(ids)].sort((a, b) => a - b);
+
+/** True if any selected unit is a worker (can gather and build). */
+function hasWorkers(world, selection) {
+  return selection.units.some((id) => {
+    const e = getEntity(world, id);
+    return isUnit(e) && unitDef(e.kind).worker;
+  });
+}
+
+/**
+ * @typedef {"select" | "selectBuilding" | "gather" | "water" | "repair" | "move" | "rally" | "inspect" | "none"} Intent
+ */
 
 /**
  * What a click or tap would do, without doing it. Used both to resolve the
@@ -72,15 +100,35 @@ const sortIds = (ids) => [...new Set(ids)].sort((a, b) => a - b);
  * @param {number} player
  * @param {Selection} selection
  * @param {number | null} pickedId  Entity under the pointer.
+ * @param {{ x: number, y: number }} ground  Ground point under the pointer (sub-tiles).
  * @param {"primary" | "secondary"} button
- * @returns {"select" | "move" | "inspect" | "none"}
+ * @returns {Intent}
  */
-export function tapIntent(world, player, selection, pickedId, button) {
-  const picked = pickedId === null ? null : getEntity(world, pickedId);
+export function tapIntent(world, player, selection, pickedId, ground, button) {
+  const picked = pickedId === null ? undefined : getEntity(world, pickedId);
   const hasUnits = selection.units.length > 0;
-  if (button === "secondary") return hasUnits ? "move" : "none";
-  if (isOwnUnit(picked, player)) return "select";
-  if (hasUnits) return "move";
+  const onWater =
+    terrainAt(
+      world,
+      Math.floor(ground.x / TILE),
+      Math.floor(ground.y / TILE),
+    ) === T.water;
+
+  if (button === "primary" && isOwnUnit(picked, player)) return "select";
+  if (hasUnits) {
+    if (hasWorkers(world, selection)) {
+      if (gatherInfo(picked, player)) return "gather";
+      if (isOwnBuilding(picked, player) && !picked.done) return "repair";
+      if (picked === undefined && onWater) return "water";
+    }
+    return "move";
+  }
+  if (selection.building !== null) {
+    if (button === "secondary" || !isOwnBuilding(picked, player))
+      return "rally";
+  }
+  if (button === "secondary") return "none";
+  if (isOwnBuilding(picked, player)) return "selectBuilding";
   return "inspect";
 }
 
@@ -91,33 +139,76 @@ export function tapIntent(world, player, selection, pickedId, button) {
  * @param {number} player
  * @param {Selection} selection
  * @param {{ picked: number | null, x: number, y: number, button: "primary" | "secondary", add?: boolean }} tap
- *   `picked` is the entity under the pointer; x, y the ground point (sub-tiles).
- *   `add` means Shift, ⌘ or Ctrl was held.
- * @returns {{ selection: Selection, command?: object }}
+ *   `picked` is the entity under the pointer; x, y the ground point
+ *   (sub-tiles). `add` means Shift, ⌘ or Ctrl was held.
+ * @returns {{ selection: Selection, command?: object, intent: Intent }}
  */
 export function resolveTap(world, player, selection, tap) {
-  const intent = tapIntent(world, player, selection, tap.picked, tap.button);
+  const x = Math.round(tap.x);
+  const y = Math.round(tap.y);
+  const intent = tapIntent(
+    world,
+    player,
+    selection,
+    tap.picked,
+    { x, y },
+    tap.button,
+  );
+  const units = selection.units;
   switch (intent) {
     case "select": {
       const id = /** @type {number} */ (tap.picked);
-      if (!tap.add) return { selection: { units: [id], inspect: null } };
-      const units = selection.units.includes(id)
-        ? selection.units.filter((u) => u !== id)
-        : sortIds([...selection.units, id]);
-      return { selection: { units, inspect: null } };
+      if (!tap.add) return { intent, selection: only({ units: [id] }) };
+      const next = units.includes(id)
+        ? units.filter((u) => u !== id)
+        : sortIds([...units, id]);
+      return { intent, selection: only({ units: next }) };
     }
-    case "move": {
-      const x = Math.round(tap.x);
-      const y = Math.round(tap.y);
+    case "selectBuilding":
+      return { intent, selection: only({ building: tap.picked }) };
+    case "gather":
       return {
+        intent,
         selection,
-        command: { player, type: "move", units: selection.units, x, y },
+        command: { player, type: "gather", units, target: tap.picked },
       };
+    case "water":
+      return {
+        intent,
+        selection,
+        command: { player, type: "gather", units, x, y },
+      };
+    case "repair":
+      return {
+        intent,
+        selection,
+        command: { player, type: "repair", units, target: tap.picked },
+      };
+    case "move":
+      return {
+        intent,
+        selection,
+        command: { player, type: "move", units, x, y },
+      };
+    case "rally": {
+      const target = gatherInfo(
+        tap.picked === null ? undefined : getEntity(world, tap.picked),
+        player,
+      );
+      const command = {
+        player,
+        type: "rally",
+        building: selection.building,
+        x,
+        y,
+      };
+      if (target) command.target = tap.picked;
+      return { intent, selection, command };
     }
     case "inspect":
-      return { selection: { units: [], inspect: tap.picked } };
+      return { intent, selection: only({ inspect: tap.picked }) };
     default:
-      return { selection };
+      return { intent, selection };
   }
 }
 
@@ -140,10 +231,7 @@ export function resolveBox(
   add = false,
 ) {
   const boxed = ids.filter((id) => isOwnUnit(getEntity(world, id), player));
-  return {
-    units: sortIds(add ? [...current.units, ...boxed] : boxed),
-    inspect: null,
-  };
+  return only({ units: sortIds(add ? [...current.units, ...boxed] : boxed) });
 }
 
 /**
@@ -162,13 +250,26 @@ export function selectSameKind(world, player, id, visibleIds) {
     const e = getEntity(world, v);
     return isOwnUnit(e, player) && e.kind === clicked.kind;
   });
-  return { units: sortIds([...units, id]), inspect: null };
+  return only({ units: sortIds([...units, id]) });
 }
 
 /** All of a player's units: the "select all" button. */
 export function selectAll(world, player) {
-  return {
+  return only({
     units: world.entities.filter((e) => isOwnUnit(e, player)).map((e) => e.id),
-    inspect: null,
-  };
+  });
+}
+
+/**
+ * Idle workers: the "where are my lazy wombats?" button. Every AoE player
+ * learns to hunt for idle villagers; a button makes it a habit.
+ *
+ * @returns {number[]}
+ */
+export function idleWorkers(world, player) {
+  return world.entities
+    .filter(
+      (e) => isOwnUnit(e, player) && e.order === null && unitDef(e.kind).worker,
+    )
+    .map((e) => e.id);
 }

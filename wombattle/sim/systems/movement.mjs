@@ -19,11 +19,16 @@
 // going, and their own systems decide what to do on arrival.
 //
 // **Separation** keeps units apart: any two units closer than their combined
-// radius are each pushed half the overlap away from each other. It's the
-// simplest of Craig Reynolds' "boids" steering rules. Units never block each
-// other's paths (see sim/grid.mjs), so a crowd squeezes through a gap rather
-// than jamming in it. Pushes that would shove a unit into a tree or the
-// water are dropped.
+// radius are pushed away from each other. It's the simplest of Craig
+// Reynolds' "boids" steering rules. Units never block each other's paths
+// (see sim/grid.mjs), so a crowd squeezes through a gap rather than jamming
+// in it. Three refinements make it behave:
+//
+// - Units at work (gathering, building) hold their ground, so passers-by
+//   can't jostle a woodcutter off their tree.
+// - Walking units are never pushed *backwards*, only sideways (`sidestep`),
+//   so they flow round whoever is in the way instead of deadlocking.
+// - Pushes that would shove a unit into a tree or the water are dropped.
 //
 // Speed is a key *tuning* lever: it sets how long gathering trips take
 // (economy), how quickly armies cross the map (aggression) and how easily a
@@ -34,6 +39,41 @@ import { TILE } from "../../data/tuning.mjs";
 import { div, isqrt, stepTowards } from "../fixed.mjs";
 import { buildGrid, isOpen } from "../grid.mjs";
 import { isUnit } from "../world.mjs";
+
+/**
+ * Turns a push on a *walking* unit into a sidestep. Without this, a unit
+ * walking straight at someone who won't budge (a wombat chopping a tree) is
+ * pushed straight back each tick and never gets past: a deadlock. So the
+ * part of the push that opposes the unit's heading is dropped, and if
+ * nothing sideways is left (a head-on bump), it steps to one side instead.
+ * Which side follows the push if it has a sideways part, else the unit's
+ * id, so it's deterministic.
+ *
+ * @returns {[number, number]}
+ */
+function sidestep(unit, px, py) {
+  const path = unit.order?.path;
+  if (!path || path.length === 0 || (px === 0 && py === 0)) return [px, py];
+  const hx = path[0][0] - unit.x;
+  const hy = path[0][1] - unit.y;
+  const h2 = hx * hx + hy * hy;
+  const dot = px * hx + py * hy;
+  if (h2 === 0 || dot >= 0) return [px, py];
+  // Remove the backward component.
+  let lx = px - div(hx * dot, h2);
+  let ly = py - div(hy * dot, h2);
+  const removed = isqrt(div(dot * dot, h2));
+  const lateral = isqrt(lx * lx + ly * ly);
+  if (lateral * 4 < removed) {
+    // Head-on: step sideways by half the push, perpendicular to the heading.
+    const cross = hx * py - hy * px;
+    const side = cross > 0 || (cross === 0 && unit.id % 2 === 0) ? 1 : -1;
+    const h = isqrt(h2);
+    lx += div(-hy * side * removed, h * 2);
+    ly += div(hx * side * removed, h * 2);
+  }
+  return [lx, ly];
+}
 
 /** True for a unit standing still at a job. */
 function isWorking(unit) {
@@ -120,8 +160,9 @@ function separate(world) {
   }
   for (let i = 0; i < units.length; i++) {
     const u = units[i];
-    const nx = u.x + pushX[i];
-    const ny = u.y + pushY[i];
+    const [sx, sy] = sidestep(u, pushX[i], pushY[i]);
+    const nx = u.x + sx;
+    const ny = u.y + sy;
     if (isOpen(grid, Math.floor(nx / TILE), Math.floor(ny / TILE))) {
       u.x = nx;
       u.y = ny;

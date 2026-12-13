@@ -30,13 +30,22 @@
     <canvas id="view" aria-label="Wombattle map"></canvas>
 
     <header class="hud-top">
-      <span class="title">Wombattle</span>
-      <span id="seed" class="seed"></span>
+      <div id="resources" class="resources" aria-label="Resources"></div>
     </header>
 
-    <p id="info" class="info" role="status" hidden></p>
+    <section
+      id="panel"
+      class="panel"
+      aria-label="Selection"
+      aria-live="polite"
+    ></section>
+    <p id="notice" class="notice" role="status" hidden></p>
 
     <nav class="actions" aria-label="Actions">
+      <button id="idle" type="button" title="Next idle wombat (.)" hidden>
+        Idle
+      </button>
+      <button id="home" type="button" title="Select your Den (H)">Den</button>
       <button id="select-all" type="button" title="Select all wombats (⌘A)">
         All
       </button>
@@ -136,7 +145,7 @@
 
     <footer class="hud-footer">
       <a href="../">← Vibes</a>
-      <span>Draft</span>
+      <span id="seed"></span>
       <span><a data-version hidden></a></span>
     </footer>
   </body>

@@ -26,13 +26,16 @@
 
 import { TERRAIN } from "../data/terrain.mjs";
 import { TILE } from "../data/tuning.mjs";
-import { isUnit } from "../sim/world.mjs";
+import { BUILDINGS } from "../data/buildings.mjs";
+import { unitDef } from "../data/factions.mjs";
+import { isBuilding, isUnit } from "../sim/world.mjs";
 import { visibleIsoRect } from "./camera.mjs";
 import { depthKey, TILE_H, TILE_W, toIso } from "./iso.mjs";
 import { drawDebug } from "./overlay.mjs";
 import {
   drawEntity,
   drawSelection,
+  selectionRadius,
   drawShadow,
   shadowRadius,
 } from "./sprites.mjs";
@@ -56,11 +59,14 @@ const MIN_TOUCH = 44;
  * @property {number} time       Milliseconds, for animation.
  * @property {number} alpha      0..1, how far between the last two ticks.
  * @property {Map<number, { x: number, y: number }>} prev  Positions at the previous tick.
- * @property {Set<number>} selected  Own selected units.
+ * @property {Set<number>} selected  Own selected units or building.
  * @property {number | null} inspect  Something being looked at.
  * @property {{ tx: number, ty: number } | null} selectedTile
  * @property {{ x: number, y: number, at: number } | null} marker  Last move target (sub-tiles).
  * @property {{ x0: number, y0: number, x1: number, y1: number } | null} box  Screen pixels.
+ * @property {{ kind: string, tx: number, ty: number, ok: boolean } | null} ghost
+ *   Building being placed.
+ * @property {{ x: number, y: number } | null} rally  Selected building's rally point.
  * @property {boolean} debug
  */
 
@@ -107,7 +113,11 @@ export function createRenderer(canvas) {
     if (view.selectedTile)
       outlineTile(view.selectedTile.tx, view.selectedTile.ty);
     if (view.marker) drawMarker(view.marker, view.time);
+    if (view.ghost) drawGhostFootprint(view.ghost);
+    if (view.rally) drawRally(view.rally);
     drawEntities(world, rect, view);
+    if (view.ghost) drawGhostBuilding(view.ghost);
+    drawBars(world, rect);
     if (view.debug) drawDebug(ctx, world, view, cam.zoom);
 
     if (view.box) {
@@ -180,6 +190,90 @@ export function createRenderer(canvas) {
     ctx.stroke();
   }
 
+  /** Tints the tiles a building would cover: green if it fits, red if not. */
+  function drawGhostFootprint(ghost) {
+    const size = BUILDINGS[ghost.kind].size;
+    const fill = ghost.ok
+      ? "rgba(120, 255, 120, 0.35)"
+      : "rgba(255, 80, 80, 0.4)";
+    for (let y = ghost.ty; y < ghost.ty + size; y++) {
+      for (let x = ghost.tx; x < ghost.tx + size; x++) {
+        const top = toIso(x * TILE, y * TILE);
+        diamond(top.x, top.y, fill);
+      }
+    }
+  }
+
+  /** The building itself, see-through, on top of everything. */
+  function drawGhostBuilding(ghost) {
+    const size = BUILDINGS[ghost.kind].size;
+    const centre = toIso(
+      (ghost.tx + size / 2) * TILE,
+      (ghost.ty + size / 2) * TILE,
+    );
+    ctx.save();
+    ctx.globalAlpha = 0.6;
+    ctx.translate(centre.x, centre.y);
+    drawEntity(ctx, {
+      type: "building",
+      kind: ghost.kind,
+      owner: 0,
+      done: true,
+      id: 1,
+      amount: 1e9,
+      progress: 0,
+    });
+    ctx.restore();
+  }
+
+  /** A little flag where the selected building sends new units. */
+  function drawRally(rally) {
+    const p = toIso(rally.x, rally.y);
+    ctx.fillStyle = "#3a2a1a";
+    ctx.fillRect(p.x - 0.8, p.y - 18, 1.6, 18);
+    ctx.fillStyle = "#e2b34a";
+    ctx.beginPath();
+    ctx.moveTo(p.x + 0.8, p.y - 18);
+    ctx.lineTo(p.x + 11, p.y - 14.5);
+    ctx.lineTo(p.x + 0.8, p.y - 11);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(p.x, p.y, 5, 2.5, 0, 0, Math.PI * 2);
+    ctx.strokeStyle = "rgba(226, 179, 74, 0.9)";
+    ctx.lineWidth = 1.2 / zoom;
+    ctx.stroke();
+  }
+
+  /** Progress bars over foundations (construction) and busy buildings
+   * (training), so the economy's state is visible at a glance. */
+  function drawBars(world, rect) {
+    for (const e of world.entities) {
+      if (!isBuilding(e)) continue;
+      let fraction = -1;
+      let colour = "#e2b34a";
+      if (!e.done) fraction = e.progress / BUILDINGS[e.kind].buildTicks;
+      else if (e.queue.length > 0) {
+        fraction = e.queue[0].progress / unitDef(e.queue[0].kind).trainTicks;
+        colour = "#8fd46a";
+      }
+      if (fraction < 0) continue;
+      const p = toIso(e.x, e.y);
+      if (
+        p.x < rect.minX ||
+        p.x > rect.maxX ||
+        p.y < rect.minY ||
+        p.y > rect.maxY + 60
+      )
+        continue;
+      const w = 28;
+      const y = p.y - (TILE_H / 2) * BUILDINGS[e.kind].size - 22;
+      ctx.fillStyle = "rgba(20, 14, 8, 0.8)";
+      ctx.fillRect(p.x - w / 2 - 1, y - 1, w + 2, 5);
+      ctx.fillStyle = colour;
+      ctx.fillRect(p.x - w / 2, y, w * Math.min(1, fraction), 3);
+    }
+  }
+
   /** A shrinking ring where units were last sent: instant feedback that the
    * order was understood, even before the next tick moves anyone. */
   function drawMarker(marker, time) {
@@ -218,13 +312,9 @@ export function createRenderer(canvas) {
       ctx.save();
       ctx.translate(p.x, p.y);
       drawShadow(ctx, shadowRadius(e.kind));
-      if (view.selected.has(e.id)) drawSelection(ctx, shadowRadius(e.kind) + 4);
+      if (view.selected.has(e.id)) drawSelection(ctx, selectionRadius(e));
       else if (e.id === view.inspect)
-        drawSelection(
-          ctx,
-          shadowRadius(e.kind) + 4,
-          "rgba(255, 230, 150, 0.9)",
-        );
+        drawSelection(ctx, selectionRadius(e), "rgba(255, 230, 150, 0.9)");
       ctx.restore();
     }
 
