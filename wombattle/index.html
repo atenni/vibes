@@ -37,14 +37,95 @@
     <p id="info" class="info" role="status" hidden></p>
 
     <nav class="actions" aria-label="Actions">
-      <button id="select-all" type="button" title="Select all wombats (,)">
+      <button id="select-all" type="button" title="Select all wombats (⌘A)">
         All
       </button>
       <button id="deselect" type="button" title="Deselect (Esc)" hidden>
         ✕
       </button>
       <button id="debug" type="button" title="Debug overlay (`)">Debug</button>
+      <button
+        id="help-button"
+        type="button"
+        title="Controls (?)"
+        aria-controls="help"
+      >
+        ?
+      </button>
     </nav>
+
+    <section id="help" class="help" aria-labelledby="help-title" hidden>
+      <h2 id="help-title">Controls</h2>
+      <table data-device="mouse">
+        <tbody>
+          <tr>
+            <th>Select a wombat</th>
+            <td>Click it</td>
+          </tr>
+          <tr>
+            <th>Select several</th>
+            <td>Drag a box, or Shift-click</td>
+          </tr>
+          <tr>
+            <th>Select all of a kind</th>
+            <td>Double-click one</td>
+          </tr>
+          <tr>
+            <th>Move</th>
+            <td>Click the map (or right-click)</td>
+          </tr>
+          <tr>
+            <th>Deselect</th>
+            <td>Esc</td>
+          </tr>
+          <tr>
+            <th>Pan</th>
+            <td>Scroll, arrow keys, WASD or Space-drag</td>
+          </tr>
+          <tr>
+            <th>Zoom</th>
+            <td>Pinch, ⌘-scroll or + and −</td>
+          </tr>
+          <tr>
+            <th>Select all</th>
+            <td>⌘A or Ctrl+A</td>
+          </tr>
+        </tbody>
+      </table>
+      <table data-device="touch">
+        <tbody>
+          <tr>
+            <th>Select a wombat</th>
+            <td>Tap it</td>
+          </tr>
+          <tr>
+            <th>Select several</th>
+            <td>Hold, then drag a box</td>
+          </tr>
+          <tr>
+            <th>Select all of a kind</th>
+            <td>Double-tap one</td>
+          </tr>
+          <tr>
+            <th>Move</th>
+            <td>Tap the map</td>
+          </tr>
+          <tr>
+            <th>Deselect</th>
+            <td>✕ button</td>
+          </tr>
+          <tr>
+            <th>Pan</th>
+            <td>Drag</td>
+          </tr>
+          <tr>
+            <th>Zoom</th>
+            <td>Pinch</td>
+          </tr>
+        </tbody>
+      </table>
+      <button id="help-close" type="button">Got it</button>
+    </section>
 
     <canvas id="minimap" class="minimap" aria-label="Minimap"></canvas>
 
