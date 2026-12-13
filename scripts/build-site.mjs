@@ -196,7 +196,6 @@ export function collectExperiments(root) {
         ...lastCommit(root, slug),
       };
     })
-    .filter((experiment) => experiment.listed)
     .sort((a, b) => b.updated - a.updated || a.name.localeCompare(b.name));
 }
 
@@ -426,12 +425,12 @@ export function buildSite(root = ROOT, out = path.join(root, "_site")) {
   rmSync(out, { recursive: true, force: true });
   copyTree(root, out, true);
 
+  // Unlisted (draft) experiments stay off the homepage but are still listed
+  // in experiments.json, so their footers can show a version link.
   const experiments = collectExperiments(root);
+  const listed = experiments.filter((experiment) => experiment.listed);
   const template = readFileSync(path.join(root, "index.html"), "utf8");
-  writeFileSync(
-    path.join(out, "index.html"),
-    renderHomepage(template, experiments),
-  );
+  writeFileSync(path.join(out, "index.html"), renderHomepage(template, listed));
 
   mkdirSync(path.join(out, "icons"), { recursive: true });
   for (const [name, size] of [
@@ -445,7 +444,7 @@ export function buildSite(root = ROOT, out = path.join(root, "_site")) {
   writeFileSync(
     path.join(out, "experiments.json"),
     `${JSON.stringify(
-      experiments.map(({ listed, ...experiment }) => ({
+      experiments.map((experiment) => ({
         ...experiment,
         url: commitUrl(experiment.sha),
       })),
@@ -477,7 +476,7 @@ export function buildSite(root = ROOT, out = path.join(root, "_site")) {
     );
   }
 
-  return experiments;
+  return listed;
 }
 
 if (import.meta.main) {

@@ -65,7 +65,7 @@ node --test cidr/      # one experiment
   `README.md`, `AGENTS.md`) and Node test files;
 - renders the homepage cards, tag filters and count into `index.html`;
 - writes `experiments.json`, including the SHA and GitHub link of the last
-  commit to touch each experiment;
+  commit to touch each experiment (unlisted drafts too, with `listed: false`);
 - generates the home-screen PNG icons and versions the service worker cache.
 
 Experiment folders are published unchanged. The site is an installable PWA: on

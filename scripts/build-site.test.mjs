@@ -151,7 +151,7 @@ test("experiments sort by git date, newest first", () => {
     git(["commit", "-q", "--no-verify", "-m", "old"], "2026-01-01T00:00:00Z");
     git(["add", "new"]);
     git(["commit", "-q", "--no-verify", "-m", "new"], "2026-02-01T00:00:00Z");
-    const experiments = collectExperiments(root);
+    const experiments = collectExperiments(root).filter((e) => e.listed);
     assert.deepEqual(
       experiments.map((e) => [e.slug, e.updated.toISOString()]),
       [
@@ -237,6 +237,8 @@ test("buildSite renders the homepage and copies only deployable files", () => {
     "README.md": "",
     CNAME: "example.com",
     "app/index.html": "<title>App</title>",
+    "draft/index.html":
+      '<title>Draft</title><meta name="robots" content="noindex">',
     "app/lib.mjs": "",
     "app/lib.test.mjs": "",
     "app/test.mjs": "",
@@ -256,11 +258,19 @@ test("buildSite renders the homepage and copies only deployable files", () => {
     assert.ok(!existsSync(path.join(out, "README.md")));
     assert.ok(!existsSync(path.join(out, "llm")));
     assert.doesNotMatch(readFileSync(path.join(out, "sw.js"), "utf8"), /"dev"/);
-    const [experiment] = JSON.parse(
+    // Drafts are deployed and listed in experiments.json (for their version
+    // link) but get no homepage card.
+    assert.doesNotMatch(home, /href="draft\/"/);
+    assert.ok(existsSync(path.join(out, "draft/index.html")));
+    const all = JSON.parse(
       readFileSync(path.join(out, "experiments.json"), "utf8"),
     );
+    assert.deepEqual(all.map((e) => [e.slug, e.listed]).sort(), [
+      ["app", true],
+      ["draft", false],
+    ]);
+    const experiment = all.find((e) => e.slug === "app");
     assert.equal(experiment.name, "App");
-    assert.equal("listed" in experiment, false);
     // Not a git checkout: no SHA, no commit link, but the keys exist.
     assert.equal(experiment.sha, null);
     assert.equal(experiment.url, null);
