@@ -19,9 +19,17 @@ import { FACTIONS } from "../data/factions.mjs";
 import { hashWorld } from "./hash.mjs";
 import { step } from "./tick.mjs";
 import { generateMap } from "./map.mjs";
-import { createWorld, SIM_VERSION, spawnNode, spawnUnit } from "./world.mjs";
+import { BUILDINGS } from "../data/buildings.mjs";
+import {
+  createWorld,
+  SIM_VERSION,
+  spawnBuilding,
+  spawnNode,
+  spawnUnit,
+} from "./world.mjs";
 
-/** Workers each player starts with, gathered round their start tile. */
+/** Workers each player starts with, beside their home building. As in AoE:
+ * three workers and a town centre is the classic opening. */
 const STARTING_WORKERS = 3;
 
 /**
@@ -54,13 +62,25 @@ export function startMatch(settings) {
   }
   for (const player of world.players) {
     const start = map.starts[player.id];
-    const kind = FACTIONS[player.faction].worker;
+    const faction = FACTIONS[player.faction];
+    // The home building sits on the start tile (the map keeps a 5 × 5
+    // clearing there); workers stand in a row just below it.
+    const size = BUILDINGS[faction.home].size;
+    const tx = start.x - (size >> 1);
+    const ty = start.y - (size >> 1);
+    spawnBuilding(world, {
+      kind: faction.home,
+      owner: player.id,
+      tx,
+      ty,
+      done: true,
+    });
     for (let i = 0; i < STARTING_WORKERS; i++) {
       spawnUnit(world, {
-        kind,
+        kind: faction.worker,
         owner: player.id,
-        x: centre(start.x + i - 1),
-        y: centre(start.y + 1),
+        x: centre(tx + i),
+        y: centre(ty + size),
       });
     }
   }

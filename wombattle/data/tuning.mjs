@@ -10,6 +10,9 @@
 // are in sub-tiles (TILE per tile), time is in ticks and resources are whole
 // numbers. Helpers convert from human-friendly units at the point of
 // definition so the intent stays readable.
+//
+// Unit and building numbers (costs, build times, hit points) live with their
+// definitions in data/factions.mjs and data/buildings.mjs.
 
 /**
  * Simulation steps per second. RTS games tick slowly (AoE II used about 20,
@@ -36,8 +39,9 @@ export const seconds = (s) => Math.round(s * TICKS_PER_SECOND);
 
 /**
  * Resources the game knows about. Water only comes from the central
- * billabong. It exists to pull players towards a contested middle; if
- * playtesting shows it doesn't create decisions, remove it.
+ * billabong. It exists to pull players towards a contested middle: gardens
+ * (renewable grubs) need it, and later the age-ups will too. If playtesting
+ * shows it doesn't create decisions, remove it.
  */
 export const RESOURCES = /** @type {const} */ ([
   "grubs",
@@ -48,15 +52,58 @@ export const RESOURCES = /** @type {const} */ ([
 ]);
 
 /**
- * Opening stockpile. Generous enough to train a couple of workers and place a
- * first building straight away, so the first minute is about decisions
- * rather than waiting. Water starts at zero so reaching the billabong is an
- * early goal.
+ * Opening stockpile. Enough to train a couple of workers and put up a burrow
+ * and a stockpile straight away, so the first minute is about decisions
+ * rather than waiting. Water starts at zero, so a trip to the billabong is
+ * an early goal.
  */
 export const STARTING_RESOURCES = {
   grubs: 200,
-  sticks: 200,
-  tin: 100,
-  shinies: 50,
+  sticks: 150,
+  tin: 50,
+  shinies: 0,
   water: 0,
 };
+
+// --- the economy -------------------------------------------------------------
+//
+// The gathering loop is: walk to a resource, work it, carry a load back to a
+// drop-off, repeat. Income per worker is therefore
+//
+//   CARRY / (CARRY × work time per unit + round-trip walking time)
+//
+// so walking distance matters as much as gather speed. That single formula
+// is why building drop-offs next to resources (and putting the Den near the
+// grub logs) is the first skill an AoE player learns. Watch the walking.
+
+/** How much a worker carries per trip. Larger loads mean fewer trips, so
+ * distant resources are punished less. */
+export const CARRY_CAPACITY = 10;
+
+/**
+ * Ticks of work to gather one unit of each resource. Valuable resources are
+ * slower. Grubs from logs are quick (the early food rush); grubs from
+ * gardens are slower, the price of being renewable.
+ */
+export const GATHER_TICKS = {
+  grubs: seconds(0.6),
+  sticks: seconds(0.7),
+  tin: seconds(0.9),
+  shinies: seconds(1.1),
+  water: seconds(0.5),
+};
+export const GARDEN_GATHER_TICKS = seconds(0.9);
+
+/**
+ * When a resource runs out, workers look this far (in tiles) for another of
+ * the same kind before giving up. Automating the obvious keeps attention on
+ * real decisions, which matters doubly on a phone.
+ */
+export const RETARGET_RADIUS = 8;
+
+/** Hard population ceiling. Small, so a phone screen stays readable and
+ * every unit matters. */
+export const MAX_POPULATION = 40;
+
+/** Units a building can queue at once. */
+export const MAX_QUEUE = 5;

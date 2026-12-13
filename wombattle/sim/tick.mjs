@@ -19,13 +19,23 @@
 // than this tick. Whatever the choice, it must never vary.
 
 import { applyCommand, validateCommand } from "./commands.mjs";
+import { constructionSystem } from "./systems/construction.mjs";
+import { economySystem } from "./systems/economy.mjs";
 import { movementSystem } from "./systems/movement.mjs";
+import { productionSystem } from "./systems/production.mjs";
 
 /**
  * Systems run in this order every tick. Add new systems here, deliberately.
  * @type {((world: import("./world.mjs").World) => void)[]}
  */
-export const SYSTEMS = [movementSystem];
+export const SYSTEMS = [
+  // Walk first, so a unit that arrives this tick can start work this tick.
+  movementSystem,
+  economySystem,
+  constructionSystem,
+  // Last, so a unit trained this tick isn't also moved this tick.
+  productionSystem,
+];
 
 /**
  * Advances the world by one tick, mutating it in place.

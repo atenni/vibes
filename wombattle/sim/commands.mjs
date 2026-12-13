@@ -17,18 +17,50 @@
 //   rejects it in the same way.
 // - **Testing**: a test is a list of commands plus an assertion.
 //
-// Commands are plain JSON objects. Coordinates are sub-tile integers.
+// Commands are plain JSON objects. Coordinates are sub-tile integers, ids
+// are entity ids.
+//
+// | type      | fields                     | effect                              |
+// | --------- | -------------------------- | ----------------------------------- |
+// | move      | units, x, y                | walk there                          |
+// | stop      | units                      | stand still                         |
+// | gather    | units, target              | work a node or your garden          |
+// | gather    | units, x, y (water tile)   | fetch water from the billabong      |
+// | build     | units, kind, tx, ty        | pay, place a foundation, build it   |
+// | repair    | units, target              | help build an existing foundation   |
+// | train     | building, kind             | pay and queue a unit                |
+// | cancel    | building, index            | unqueue and refund                  |
+// | rally     | building, x, y, target?    | where new units go                  |
 
-import { TILE } from "../data/tuning.mjs";
+import { BUILDINGS } from "../data/buildings.mjs";
+import { FACTIONS, unitDef } from "../data/factions.mjs";
+import { T, TERRAIN } from "../data/terrain.mjs";
+import { MAX_QUEUE, TILE } from "../data/tuning.mjs";
 import { buildGrid, isOpen, nearestOpen } from "./grid.mjs";
-import { findPath } from "./path.mjs";
-import { getEntity, isUnit, mapBounds } from "./world.mjs";
+import { pathToPoint } from "./nav.mjs";
+import { canAfford, pay, refund } from "./players.mjs";
+import { orderBuild } from "./systems/construction.mjs";
+import { gatherInfo, orderGather } from "./systems/economy.mjs";
+import {
+  getEntity,
+  isBuilding,
+  isUnit,
+  mapBounds,
+  spawnBuilding,
+  terrainAt,
+} from "./world.mjs";
 
 /**
  * @typedef {{ tick: number, player: number }} CommandBase
  * @typedef {CommandBase & { type: "move", units: number[], x: number, y: number }} MoveCommand
  * @typedef {CommandBase & { type: "stop", units: number[] }} StopCommand
- * @typedef {MoveCommand | StopCommand} Command
+ * @typedef {CommandBase & { type: "gather", units: number[], target?: number, x?: number, y?: number }} GatherCommand
+ * @typedef {CommandBase & { type: "build", units: number[], kind: string, tx: number, ty: number }} BuildCommand
+ * @typedef {CommandBase & { type: "repair", units: number[], target: number }} RepairCommand
+ * @typedef {CommandBase & { type: "train", building: number, kind: string }} TrainCommand
+ * @typedef {CommandBase & { type: "cancel", building: number, index: number }} CancelCommand
+ * @typedef {CommandBase & { type: "rally", building: number, x: number, y: number, target?: number }} RallyCommand
+ * @typedef {MoveCommand | StopCommand | GatherCommand | BuildCommand | RepairCommand | TrainCommand | CancelCommand | RallyCommand} Command
  */
 
 /**
@@ -57,24 +89,244 @@ export function applyCommand(world, command) {
   HANDLERS[command.type].apply(world, command);
 }
 
+const isInt = (n) => Number.isInteger(n);
+
+function validatePoint(world, x, y) {
+  const { width, height } = mapBounds(world);
+  if (!isInt(x) || !isInt(y)) return "coordinates must be integers";
+  if (x < 0 || y < 0 || x >= width || y >= height) return "off the map";
+  return null;
+}
+
 /** Every unit id must exist and belong to the commanding player. */
-function validateUnits(world, command) {
-  if (!Array.isArray(command.units) || command.units.length === 0) {
+function validateUnits(world, command, { workers = false } = {}) {
+  if (!Array.isArray(command.units) || command.units.length === 0)
     return "no units";
-  }
   for (const id of command.units) {
     const entity = getEntity(world, id);
     if (!entity) return `unit ${id} does not exist`;
     if (entity.owner !== command.player) return `unit ${id} is not yours`;
     if (!isUnit(entity)) return `${id} is not a unit`;
+    if (workers && !unitDef(entity.kind).worker) return `${id} can't do that`;
   }
   return null;
 }
 
-/** Commanded entities, skipping any that died between issue and execution. */
-function commandedUnits(world, command) {
-  return command.units.map((id) => getEntity(world, id)).filter(Boolean);
+/** The player's own finished building, or a reason it isn't one. */
+function ownBuilding(world, command) {
+  const b = getEntity(world, command.building);
+  if (!isBuilding(b)) return { reason: "not a building" };
+  if (b.owner !== command.player) return { reason: "not your building" };
+  if (!b.done) return { reason: "still being built" };
+  return { building: b };
 }
+
+/** Commanded units, skipping any that died between issue and execution. */
+function commandedUnits(world, command) {
+  return command.units.map((id) => getEntity(world, id)).filter(isUnit);
+}
+
+/** Ends any job: units drop what they were doing (but keep carrying). */
+function sendMoving(world, grid, units, x, y) {
+  const slots = formationSlots(grid, x, y, units.length);
+  units.forEach((unit, i) => {
+    const [sx, sy] = slots[i];
+    unit.order = { type: "move", path: pathToPoint(grid, unit, sx, sy) };
+  });
+}
+
+/**
+ * Whether a building of `kind` can go with its top tile at (tx, ty): every
+ * tile on the map, buildable terrain, and free of nodes, buildings and units.
+ * Units are excluded here (not in the grid) because a foundation dropped on
+ * a wombat would trap it.
+ *
+ * @param {import("./world.mjs").World} world
+ * @returns {string | null} Why not, or null if it fits.
+ */
+export function placementProblem(world, kind, tx, ty, grid = buildGrid(world)) {
+  const def = BUILDINGS[kind];
+  if (!def) return "unknown building";
+  if (!isInt(tx) || !isInt(ty)) return "coordinates must be integers";
+  for (let y = ty; y < ty + def.size; y++) {
+    for (let x = tx; x < tx + def.size; x++) {
+      const t = terrainAt(world, x, y);
+      if (t < 0) return "off the map";
+      if (!TERRAIN[t].buildable) return `can't build on ${TERRAIN[t].key}`;
+      if (!isOpen(grid, x, y)) return "something is in the way";
+    }
+  }
+  for (const e of world.entities) {
+    if (!isUnit(e)) continue;
+    const ux = Math.floor(e.x / TILE);
+    const uy = Math.floor(e.y / TILE);
+    if (ux >= tx && ux < tx + def.size && uy >= ty && uy < ty + def.size)
+      return "something is in the way";
+  }
+  return null;
+}
+
+const HANDLERS = {
+  move: {
+    validate(world, command) {
+      return (
+        validatePoint(world, command.x, command.y) ??
+        validateUnits(world, command)
+      );
+    },
+    apply(world, command) {
+      sendMoving(
+        world,
+        buildGrid(world),
+        commandedUnits(world, command),
+        command.x,
+        command.y,
+      );
+    },
+  },
+
+  stop: {
+    validate: (world, command) => validateUnits(world, command),
+    apply(world, command) {
+      for (const unit of commandedUnits(world, command)) unit.order = null;
+    },
+  },
+
+  gather: {
+    validate(world, command) {
+      const units = validateUnits(world, command, { workers: true });
+      if (units) return units;
+      if (command.target !== undefined) {
+        if (!gatherInfo(getEntity(world, command.target), command.player))
+          return "nothing to gather there";
+        return null;
+      }
+      const point = validatePoint(world, command.x, command.y);
+      if (point) return point;
+      const tx = Math.floor(command.x / TILE);
+      const ty = Math.floor(command.y / TILE);
+      return terrainAt(world, tx, ty) === T.water ? null : "not water";
+    },
+    apply(world, command) {
+      const grid = buildGrid(world);
+      const target =
+        command.target !== undefined
+          ? getEntity(world, command.target)
+          : /** @type {[number, number]} */ ([
+              Math.floor(command.x / TILE),
+              Math.floor(command.y / TILE),
+            ]);
+      for (const unit of commandedUnits(world, command)) {
+        // If this unit can't reach it, it gets a nearby alternative or stays
+        // put; others in the group are unaffected.
+        if (!orderGather(world, grid, unit, target)) unit.order = null;
+      }
+    },
+  },
+
+  build: {
+    validate(world, command) {
+      const units = validateUnits(world, command, { workers: true });
+      if (units) return units;
+      const player = world.players[command.player];
+      if (!FACTIONS[player.faction].builds.includes(command.kind))
+        return `can't build ${command.kind}`;
+      if (!canAfford(player, BUILDINGS[command.kind].cost))
+        return "can't afford it";
+      return placementProblem(world, command.kind, command.tx, command.ty);
+    },
+    apply(world, command) {
+      const player = world.players[command.player];
+      pay(player, BUILDINGS[command.kind].cost);
+      const building = spawnBuilding(world, {
+        kind: command.kind,
+        owner: command.player,
+        tx: command.tx,
+        ty: command.ty,
+      });
+      const grid = buildGrid(world);
+      for (const unit of commandedUnits(world, command)) {
+        if (!orderBuild(grid, unit, building)) unit.order = null;
+      }
+    },
+  },
+
+  repair: {
+    validate(world, command) {
+      const units = validateUnits(world, command, { workers: true });
+      if (units) return units;
+      const b = getEntity(world, command.target);
+      if (!isBuilding(b) || b.owner !== command.player)
+        return "not your building";
+      if (b.done) return "already built";
+      return null;
+    },
+    apply(world, command) {
+      const grid = buildGrid(world);
+      const building = /** @type {import("./world.mjs").Building} */ (
+        getEntity(world, command.target)
+      );
+      for (const unit of commandedUnits(world, command)) {
+        if (!orderBuild(grid, unit, building)) unit.order = null;
+      }
+    },
+  },
+
+  train: {
+    validate(world, command) {
+      const { building, reason } = ownBuilding(world, command);
+      if (reason) return reason;
+      if (!BUILDINGS[building.kind].trains.includes(command.kind))
+        return `can't train ${command.kind} here`;
+      if (building.queue.length >= MAX_QUEUE) return "queue is full";
+      if (!canAfford(world.players[command.player], unitDef(command.kind).cost))
+        return "can't afford it";
+      return null;
+    },
+    apply(world, command) {
+      const building = /** @type {import("./world.mjs").Building} */ (
+        getEntity(world, command.building)
+      );
+      pay(world.players[command.player], unitDef(command.kind).cost);
+      building.queue.push({ kind: command.kind, progress: 0 });
+    },
+  },
+
+  cancel: {
+    validate(world, command) {
+      const { building, reason } = ownBuilding(world, command);
+      if (reason) return reason;
+      if (!isInt(command.index) || !building.queue[command.index])
+        return "nothing queued there";
+      return null;
+    },
+    apply(world, command) {
+      const building = /** @type {import("./world.mjs").Building} */ (
+        getEntity(world, command.building)
+      );
+      const [slot] = building.queue.splice(command.index, 1);
+      refund(world.players[command.player], unitDef(slot.kind).cost);
+    },
+  },
+
+  rally: {
+    validate(world, command) {
+      const { reason } = ownBuilding(world, command);
+      return reason ?? validatePoint(world, command.x, command.y);
+    },
+    apply(world, command) {
+      const building = /** @type {import("./world.mjs").Building} */ (
+        getEntity(world, command.building)
+      );
+      const target =
+        command.target !== undefined &&
+        gatherInfo(getEntity(world, command.target), command.player)
+          ? command.target
+          : 0;
+      building.rally = { x: command.x, y: command.y, target };
+    },
+  },
+};
 
 /**
  * Destinations for a group move. Design note: if every unit in a group heads
@@ -115,60 +367,3 @@ export function formationSlots(grid, x, y, count) {
   while (slots.length < count) slots.push(slots[0]);
   return slots;
 }
-
-/**
- * Waypoints (sub-tile points) for a unit to reach (x, y): A* through tile
- * centres, ending exactly at the destination if it's reachable.
- *
- * @returns {[number, number][]}
- */
-function planPath(grid, unit, x, y) {
-  const sx = Math.floor(unit.x / TILE);
-  const sy = Math.floor(unit.y / TILE);
-  const gx = Math.floor(x / TILE);
-  const gy = Math.floor(y / TILE);
-  const tiles = findPath(grid, sx, sy, gx, gy);
-  /** @type {[number, number][]} */
-  const path = tiles.map(({ tx, ty }) => [
-    tx * TILE + TILE / 2,
-    ty * TILE + TILE / 2,
-  ]);
-  const reached =
-    tiles.length === 0
-      ? sx === gx && sy === gy
-      : tiles.at(-1).tx === gx && tiles.at(-1).ty === gy;
-  if (reached) {
-    if (path.length > 0) path[path.length - 1] = [x, y];
-    else path.push([x, y]);
-  }
-  return path;
-}
-
-const HANDLERS = {
-  move: {
-    validate(world, command) {
-      const { width, height } = mapBounds(world);
-      const { x, y } = command;
-      if (!Number.isInteger(x) || !Number.isInteger(y)) {
-        return "coordinates must be integers";
-      }
-      if (x < 0 || y < 0 || x >= width || y >= height) return "off the map";
-      return validateUnits(world, command);
-    },
-    apply(world, command) {
-      const units = commandedUnits(world, command);
-      const grid = buildGrid(world);
-      const slots = formationSlots(grid, command.x, command.y, units.length);
-      units.forEach((unit, i) => {
-        const [x, y] = slots[i];
-        unit.order = { type: "move", path: planPath(grid, unit, x, y) };
-      });
-    },
-  },
-  stop: {
-    validate: validateUnits,
-    apply(world, command) {
-      for (const unit of commandedUnits(world, command)) unit.order = null;
-    },
-  },
-};
