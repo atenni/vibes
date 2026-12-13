@@ -13,8 +13,10 @@
 // 3. **Plausibility.** Units walk round obstacles and don't stack into one
 //    blob.
 //
-// A move order carries its waypoints, computed once when the command is
-// applied. Each tick a unit steps towards its next waypoint at its speed.
+// Every order carries a `path` of waypoints, computed once when the order is
+// given. Each tick a unit steps towards its next waypoint at its speed. A
+// move order ends when its path does; other orders (gather, build) keep
+// going, and their own systems decide what to do on arrival.
 //
 // **Separation** keeps units apart: any two units closer than their combined
 // radius are each pushed half the overlap away from each other. It's the
@@ -33,14 +35,20 @@ import { div, isqrt, stepTowards } from "../fixed.mjs";
 import { buildGrid, isOpen } from "../grid.mjs";
 import { isUnit } from "../world.mjs";
 
+/** True for a unit standing still at a job. */
+function isWorking(unit) {
+  const order = unit.order;
+  return Boolean(order) && order.type !== "move" && order.path.length === 0;
+}
+
 /** How close units may get before separation pushes them apart. */
 export const UNIT_RADIUS = Math.round(TILE * 0.28);
 
 /** @param {import("../world.mjs").World} world */
 export function movementSystem(world) {
   for (const unit of world.entities) {
-    const order = unit.order;
-    if (order?.type !== "move") continue;
+    const order = isUnit(unit) ? unit.order : null;
+    if (!order || order.path.length === 0) continue;
     let budget = unitDef(unit.kind).speed;
     // Spend the whole step, even across waypoints, so units don't slow down
     // at every corner.
@@ -54,13 +62,15 @@ export function movementSystem(world) {
       budget -= isqrt((next.x - before.x) ** 2 + (next.y - before.y) ** 2);
       order.path.shift();
     }
-    if (order.path.length === 0) unit.order = null;
+    if (order.type === "move" && order.path.length === 0) unit.order = null;
   }
   separate(world);
 }
 
 /**
- * Pushes overlapping units apart. O(n²), which is fine for the few dozen
+ * Pushes overlapping units apart. Units at work (gathering or building)
+ * stand their ground and only push others, so a crowd round a tree doesn't
+ * jostle the woodcutters off it. O(n²), which is fine for the few dozen
  * units a phone-sized match has; a spatial grid would replace it if needed.
  */
 function separate(world) {
@@ -93,10 +103,19 @@ function separate(world) {
       const overlap = min - d;
       const px = div(dx * overlap, d * 4);
       const py = div(dy * overlap, d * 4);
-      pushX[i] -= px;
-      pushY[i] -= py;
-      pushX[j] += px;
-      pushY[j] += py;
+      // A working unit doesn't budge; the other takes the whole push.
+      const aFixed = isWorking(a);
+      const bFixed = isWorking(b);
+      if (aFixed && bFixed) continue;
+      const share = aFixed || bFixed ? 2 : 1;
+      if (!aFixed) {
+        pushX[i] -= px * share;
+        pushY[i] -= py * share;
+      }
+      if (!bFixed) {
+        pushX[j] += px * share;
+        pushY[j] += py * share;
+      }
     }
   }
   for (let i = 0; i < units.length; i++) {

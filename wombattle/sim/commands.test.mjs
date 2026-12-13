@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { TILE } from "../data/tuning.mjs";
+import { buildGrid, nearestOpen } from "./grid.mjs";
 import { startMatch } from "./match.mjs";
 import { step } from "./tick.mjs";
 import { getEntity } from "./world.mjs";
@@ -12,12 +13,19 @@ const SETTINGS = {
 };
 
 const unitsOf = (world, owner) =>
-  world.entities.filter((e) => e.owner === owner);
+  world.entities.filter((e) => e.owner === owner && e.type === "unit");
 
 test("a move command walks a unit to its target and then clears the order", () => {
   const world = startMatch(SETTINGS);
   const [wombat] = unitsOf(world, 0);
-  const target = { x: 10 * TILE, y: 4 * TILE + TILE / 2 };
+  // An open tile a few tiles from the wombat, off-centre so the exact
+  // landing point is tested.
+  const open = nearestOpen(
+    buildGrid(world),
+    Math.floor(wombat.x / TILE) + 3,
+    Math.floor(wombat.y / TILE) + 2,
+  );
+  const target = { x: open.tx * TILE + 85, y: open.ty * TILE + TILE / 2 };
   step(world, [
     { tick: 0, player: 0, type: "move", units: [wombat.id], ...target },
   ]);
