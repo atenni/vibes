@@ -13,17 +13,27 @@ Remove that tag to publish.
 Serve the repository root (for example `python3 -m http.server`) and open
 `/wombattle/`. Add `?seed=42` to replay a particular map.
 
-| Action          | Touch (landscape)             | Mouse / keyboard                |
-| --------------- | ----------------------------- | ------------------------------- |
-| Select a wombat | tap it                        | left-click                      |
-| Box select      | hold still, then drag         | left-drag                       |
-| Move selected   | tap the ground (or a tree)    | right-click                     |
-| Select all      | **All** button                | `,`                             |
-| Deselect        | **✕** button, or an empty box | `Esc`                           |
-| Pan             | drag                          | right-drag, arrows or WASD      |
-| Zoom            | pinch                         | wheel, trackpad pinch, `+`/`-`  |
-| Jump            | tap the minimap               | click the minimap               |
-| Debug overlay   | **Debug** button              | `` ` ``, or `?debug` in the URL |
+The controls follow the most common conventions for each device, and share one
+rule: **a tap or click does the obvious thing to what's under it.** With wombats
+selected, that means clicking the map moves them. Press `?` in the game for a
+summary.
+
+| Action             | Touch (landscape)     | Mouse / trackpad                                        |
+| ------------------ | --------------------- | ------------------------------------------------------- |
+| Select a wombat    | tap it                | click it                                                |
+| Select several     | hold, then drag a box | drag a box; Shift- or ⌘-click to add                    |
+| Select all of kind | double-tap one        | double-click one                                        |
+| Move selected      | tap the map           | click the map (right-click also works)                  |
+| Select all         | **All** button        | ⌘A / Ctrl+A                                             |
+| Deselect           | **✕** button          | `Esc`                                                   |
+| Pan                | drag                  | two-finger scroll, arrows/WASD, Space-drag, middle-drag |
+| Zoom               | pinch                 | pinch, ⌘/Ctrl-scroll, `+`/`-`                           |
+| Jump               | tap the minimap       | click the minimap                                       |
+| Controls           | **?** button          | `?`                                                     |
+| Debug overlay      | **Debug** button      | `` ` ``, or `?debug` in the URL                         |
+
+The cursor previews what a click will do: a pointer over things you can select,
+a crosshair where a click would send your wombats.
 
 So far wombats can walk round the map; gathering arrives in the next phase. In
 the browser console, `wombattle.replay()` returns a record that reproduces the
@@ -34,18 +44,30 @@ current match exactly.
 Dependencies point one way: `ui/` → `render/` → `sim/` ← `data/`. Nothing in
 `sim/` or `data/` touches the browser, so Node tests all of it.
 
-| Path                | Purpose                                                         |
-| ------------------- | --------------------------------------------------------------- |
-| `data/tuning.mjs`   | Every balance number, with a comment on its intent              |
-| `data/factions.mjs` | Factions as data, so any faction can be played by a human or AI |
-| `sim/world.mjs`     | The complete match state: plain, JSON-safe, sorted by entity id |
-| `sim/commands.mjs`  | The only way to change the world; validated inside the sim      |
-| `sim/tick.mjs`      | The fixed-step loop: commands, then systems in a fixed order    |
-| `sim/systems/`      | One design concept per file, each opening with a design note    |
-| `sim/fixed.mjs`     | Integer maths, because floats risk desyncs                      |
-| `sim/rng.mjs`       | Seeded randomness stored in the world                           |
-| `sim/hash.mjs`      | World fingerprints for desync detection and replay checks       |
-| `sim/match.mjs`     | Matches as data: settings + commands = a replay                 |
+| Path                           | Purpose                                                         |
+| ------------------------------ | --------------------------------------------------------------- |
+| `data/tuning.mjs`              | Every balance number, with a comment on its intent              |
+| `data/factions.mjs`            | Factions as data, so any faction can be played by a human or AI |
+| `sim/world.mjs`                | The complete match state: plain, JSON-safe, sorted by entity id |
+| `sim/commands.mjs`             | The only way to change the world; validated inside the sim      |
+| `sim/tick.mjs`                 | The fixed-step loop: commands, then systems in a fixed order    |
+| `sim/systems/`                 | One design concept per file, each opening with a design note    |
+| `sim/fixed.mjs`                | Integer maths, because floats risk desyncs                      |
+| `sim/rng.mjs`                  | Seeded randomness stored in the world                           |
+| `sim/hash.mjs`                 | World fingerprints for desync detection and replay checks       |
+| `sim/match.mjs`                | Matches as data: settings + commands = a replay                 |
+| `sim/map.mjs`                  | Seeded, symmetric map generation: fair starts, contested centre |
+| `sim/grid.mjs`, `sim/path.mjs` | Walkability and A* pathfinding                                  |
+| `sim/systems/movement.mjs`     | Following paths; separation so units don't stack                |
+| `render/iso.mjs`               | 2:1 isometric projection and its inverse (tap → tile)           |
+| `render/camera.mjs`            | Pan, anchor-preserving zoom, map limits                         |
+| `render/renderer.mjs`          | Culling, painter's algorithm, sprite picking, interpolation     |
+| `render/overlay.mjs`           | Debug overlay: blocked tiles, paths, unit radii                 |
+| `ui/gestures.mjs`              | Touch and mouse presses → tap, pan, pinch, box select           |
+| `ui/wheel.mjs`                 | Trackpad scroll pans, pinch zooms                               |
+| `ui/controller.mjs`            | Context actions: what a click or tap means given the selection  |
+| `net/local.mjs`                | The command link; the seam where multiplayer will plug in       |
+| `app.mjs`                      | Wires the layers together and runs the fixed-step game loop     |
 
 Each file opens with a short design note explaining the concept it implements
 and why it's built that way; start with `sim/world.mjs`.

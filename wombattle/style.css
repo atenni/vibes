@@ -125,6 +125,61 @@ body {
   display: none;
 }
 
+.help {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  padding: 16px 20px;
+  border-radius: 12px;
+  background: rgb(30 22 14 / 0.96);
+  box-shadow: 0 8px 32px rgb(0 0 0 / 0.5);
+}
+
+.help[hidden],
+.help [hidden] {
+  display: none;
+}
+
+.help h2 {
+  margin: 0 0 8px;
+  color: var(--accent);
+  font-size: 1.1rem;
+}
+
+.help table {
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.help th,
+.help td {
+  padding: 4px 0;
+  text-align: left;
+  vertical-align: top;
+}
+
+.help th {
+  padding-right: 20px;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.help button {
+  display: block;
+  min-height: 44px;
+  margin: 12px 0 0 auto;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--bg);
+  font: inherit;
+  font-weight: 700;
+}
+
 .hud-footer {
   left: calc(var(--safe-l) + 8px);
   bottom: calc(var(--safe-b) + 8px);
