@@ -113,11 +113,11 @@ export function createMinimap(canvas) {
     for (const e of world.entities) {
       const p = toIso(e.x, e.y);
       const m = toMini(p.x, p.y);
-      const isUnit = e.owner >= 0;
-      ctx.fillStyle = isUnit
+      const owned = e.owner >= 0;
+      ctx.fillStyle = owned
         ? TEAM_COLOURS[e.owner]
         : (NODE_COLOURS[e.kind] ?? "#fff");
-      const size = isUnit ? 3 : 1.6;
+      const size = e.type === "building" ? 5 : owned ? 3 : 1.6;
       ctx.fillRect(m.x - size / 2, m.y - size / 2, size, size);
     }
 

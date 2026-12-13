@@ -3,7 +3,7 @@
 // Toggle with the "Debug" button or the backtick key. It draws:
 //
 // - the tile grid, with blocked tiles shaded (what the pathfinder sees);
-// - each moving unit's remaining path (what A* decided);
+// - each unit's remaining path, whatever its order (what A* decided);
 // - each unit's separation radius (why units push apart).
 //
 // Designers lean on overlays like this constantly. Most "the unit is stupid"
@@ -56,7 +56,7 @@ export function drawDebug(ctx, world, view, zoom) {
     ctx.strokeStyle = "rgba(255, 255, 0, 0.6)";
     ctx.stroke();
 
-    if (e.order?.type === "move") {
+    if (e.order && e.order.path.length > 0) {
       ctx.beginPath();
       ctx.moveTo(feet.x, feet.y);
       for (const [wx, wy] of e.order.path) {

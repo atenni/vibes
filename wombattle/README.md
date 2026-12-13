@@ -18,26 +18,37 @@ rule: **a tap or click does the obvious thing to what's under it.** With wombats
 selected, that means clicking the map moves them. Press `?` in the game for a
 summary.
 
-| Action             | Touch (landscape)     | Mouse / trackpad                                        |
-| ------------------ | --------------------- | ------------------------------------------------------- |
-| Select a wombat    | tap it                | click it                                                |
-| Select several     | hold, then drag a box | drag a box; Shift- or ⌘-click to add                    |
-| Select all of kind | double-tap one        | double-click one                                        |
-| Move selected      | tap the map           | click the map (right-click also works)                  |
-| Select all         | **All** button        | ⌘A / Ctrl+A                                             |
-| Deselect           | **✕** button          | `Esc`                                                   |
-| Pan                | drag                  | two-finger scroll, arrows/WASD, Space-drag, middle-drag |
-| Zoom               | pinch                 | pinch, ⌘/Ctrl-scroll, `+`/`-`                           |
-| Jump               | tap the minimap       | click the minimap                                       |
-| Controls           | **?** button          | `?`                                                     |
-| Debug overlay      | **Debug** button      | `` ` ``, or `?debug` in the URL                         |
+| Action             | Touch (landscape)                                | Mouse / trackpad                                        |
+| ------------------ | ------------------------------------------------ | ------------------------------------------------------- |
+| Select a wombat    | tap it                                           | click it                                                |
+| Select several     | hold, then drag a box                            | drag a box; Shift- or ⌘-click to add                    |
+| Select all of kind | double-tap one                                   | double-click one                                        |
+| Move               | tap the map                                      | click the map (right-click also works)                  |
+| Gather             | tap a tree, log, junk, shinies or the billabong  | click it                                                |
+| Help build         | tap a foundation                                 | click it                                                |
+| Build              | pick from the panel, tap a spot, then ✓          | pick from the panel, click a spot (Shift to place more) |
+| Train              | tap your Den (or **Den**), then **Wombat**       | `H`, then **Wombat**                                    |
+| Rally point        | with the Den selected, tap the map or a resource | click it                                                |
+| Next idle wombat   | **Idle** button                                  | `.`                                                     |
+| Select all         | **All** button                                   | ⌘A / Ctrl+A                                             |
+| Deselect, cancel   | **✕** button                                     | `Esc`                                                   |
+| Pan                | drag                                             | two-finger scroll, arrows/WASD, Space-drag, middle-drag |
+| Zoom               | pinch                                            | pinch, ⌘/Ctrl-scroll, `+`/`-`                           |
+| Jump               | tap the minimap                                  | click the minimap                                       |
+| Controls           | **?** button                                     | `?`                                                     |
+| Debug overlay      | **Debug** button                                 | `` ` ``, or `?debug` in the URL                         |
 
 The cursor previews what a click will do: a pointer over things you can select,
 a crosshair where a click would send your wombats.
 
-So far wombats can walk round the map; gathering arrives in the next phase. In
-the browser console, `wombattle.replay()` returns a record that reproduces the
-current match exactly.
+## The economy so far
+
+Gather grubs, sticks, tin, shinies and water; build Burrows (housing),
+Stockpiles (drop-offs) and Gardens (renewable grubs that cost water); and train
+more wombats at the Den. There's no opponent and no win condition yet: it's a
+sandbox for feeling out the economy. Numbers live in `data/tuning.mjs`,
+`data/buildings.mjs` and `data/factions.mjs`. In the browser console,
+`wombattle.replay()` returns a record that reproduces the current match exactly.
 
 ## How the code is organised
 
@@ -59,6 +70,12 @@ Dependencies point one way: `ui/` → `render/` → `sim/` ← `data/`. Nothing 
 | `sim/map.mjs`                  | Seeded, symmetric map generation: fair starts, contested centre |
 | `sim/grid.mjs`, `sim/path.mjs` | Walkability and A* pathfinding                                  |
 | `sim/systems/movement.mjs`     | Following paths; separation so units don't stack                |
+| `sim/systems/economy.mjs`      | The gather → carry → drop off loop                              |
+| `sim/systems/construction.mjs` | Foundations, builders and build time                            |
+| `sim/systems/production.mjs`   | Training queues, housing and rally points                       |
+| `sim/nav.mjs`                  | Paths to a point, or to stand beside something solid            |
+| `data/buildings.mjs`           | Den, Burrow, Stockpile, Garden                                  |
+| `ui/hud.mjs`                   | Resource bar and the context panel                              |
 | `render/iso.mjs`               | 2:1 isometric projection and its inverse (tap → tile)           |
 | `render/camera.mjs`            | Pan, anchor-preserving zoom, map limits                         |
 | `render/renderer.mjs`          | Culling, painter's algorithm, sprite picking, interpolation     |

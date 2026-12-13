@@ -47,7 +47,8 @@ body {
 
 .hud-top,
 .hud-footer,
-.info,
+.panel,
+.notice,
 .minimap {
   position: fixed;
   background: var(--panel);
@@ -57,33 +58,145 @@ body {
 .hud-top {
   top: calc(var(--safe-t) + 8px);
   left: calc(var(--safe-l) + 8px);
-  display: flex;
-  gap: 12px;
-  align-items: baseline;
-  padding: 6px 12px;
+  padding: 4px 10px;
   pointer-events: none;
 }
 
-.title {
-  color: var(--accent);
+.resources {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.res {
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+  min-height: 32px;
+}
+
+.res output {
+  min-width: 2ch;
+}
+
+.res.warn output {
+  color: #ff8a65;
+}
+
+/* The context panel: what's selected and what you can do with it. Sits
+   bottom-centre between the footer and the minimap, within thumb reach. */
+.panel {
+  bottom: calc(var(--safe-b) + 8px);
+  left: calc(var(--safe-l) + 8px);
+  right: calc(var(--safe-r) + 184px);
+  margin: 0 auto;
+  max-width: 640px;
+  padding: 8px 10px;
+  display: grid;
+  gap: 6px;
+}
+
+.panel[hidden] {
+  display: none;
+}
+
+.panel-info {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.3;
+  color: var(--ink);
+}
+
+.panel-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.panel button {
+  display: inline-grid;
+  justify-items: center;
+  gap: 1px;
+  min-width: 64px;
+  min-height: 44px;
+  padding: 4px 10px;
+  border: 1px solid rgb(244 231 200 / 0.25);
+  border-radius: 8px;
+  background: rgb(90 70 48 / 0.9);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.85rem;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+
+.panel button small {
+  font-size: 0.72rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.panel button[aria-disabled="true"] {
+  opacity: 0.5;
+}
+
+.panel button.primary {
+  background: var(--accent);
+  color: var(--bg);
   font-weight: 700;
 }
 
-.seed {
-  color: var(--muted);
-  font-size: 0.8rem;
-  font-variant-numeric: tabular-nums;
+/* Training queue: one chip per unit; the first fills as it trains. */
+.queue {
+  display: flex;
+  gap: 4px;
 }
 
-.info {
+.queue:not(:empty) {
+  padding-left: 6px;
+  border-left: 1px solid rgb(244 231 200 / 0.2);
+}
+
+.panel .chip {
+  position: relative;
+  min-width: 44px;
+  overflow: hidden;
+  border-style: dashed;
+  background: rgb(40 30 20 / 0.9);
+  font-size: 0.72rem;
+}
+
+.chip i {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 4px;
+  background: #8fd46a;
+  transform-origin: left;
+  transform: scaleX(var(--p));
+}
+
+.chip.waiting i {
+  background: #ff8a65;
+}
+
+.notice {
   margin: 0;
-  bottom: calc(var(--safe-b) + 8px);
+  bottom: calc(var(--safe-b) + 112px);
   left: 50%;
   translate: -50% 0;
   padding: 8px 14px;
   font-size: 0.9rem;
+  color: #ffd27a;
   pointer-events: none;
   white-space: nowrap;
+}
+
+.notice[hidden] {
+  display: none;
 }
 
 .minimap {
@@ -181,13 +294,14 @@ body {
 }
 
 .hud-footer {
+  top: calc(var(--safe-t) + 52px);
   left: calc(var(--safe-l) + 8px);
-  bottom: calc(var(--safe-b) + 8px);
   display: flex;
   gap: 10px;
-  padding: 6px 10px;
-  font-size: 0.75rem;
+  padding: 4px 10px;
+  font-size: 0.72rem;
   color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .hud-footer a {

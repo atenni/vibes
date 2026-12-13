@@ -14,8 +14,10 @@
 // A builder walks beside the foundation, then adds one tick of progress per
 // tick. Hit points rise with progress, so a half-built building is half as
 // sturdy (that matters once things can attack it). When it finishes, the
-// builders look for another unfinished building nearby to help with (as in
-// AoE), and otherwise go idle.
+// builders look for another unfinished building nearby to help with; if
+// there's none they farm it (gardens), go back to what they were gathering
+// before, or go idle. Small automations like this are what make an RTS
+// economy feel looked after rather than micromanaged.
 
 import { BUILDINGS } from "../../data/buildings.mjs";
 import { TILE } from "../../data/tuning.mjs";
@@ -38,7 +40,17 @@ const HELP_RADIUS = 6;
 export function orderBuild(grid, unit, building) {
   const path = pathBeside(grid, unit, footprintOf(building));
   if (!path) return false;
-  unit.order = { type: "build", target: building.id, path };
+  // Remember what the builder was gathering, to go back to it afterwards.
+  const previous =
+    unit.order?.type === "gather"
+      ? unit.order
+      : unit.order?.type === "build"
+        ? unit.order.resume
+        : null;
+  const resume = previous
+    ? { target: previous.target, water: previous.water }
+    : null;
+  unit.order = { type: "build", target: building.id, path, resume };
   return true;
 }
 
@@ -105,6 +117,7 @@ function helpNearby(world, grid, unit) {
   );
   const next = nearestTo(tx, ty, foundations, footprintOf, HELP_RADIUS);
   if (next && orderBuild(grid, unit, next)) return;
+  const resume = unit.order.resume;
   unit.order = null;
   // A builder who finishes a garden starts farming it, as in AoE.
   if (
@@ -112,6 +125,12 @@ function helpNearby(world, grid, unit) {
     finished.done &&
     BUILDINGS[finished.kind].yields
   ) {
-    orderGather(world, grid, unit, finished);
+    if (orderGather(world, grid, unit, finished)) return;
+  }
+  // Otherwise back to whatever they were gathering before (or something
+  // like it nearby, if it's gone).
+  if (resume) {
+    const target = resume.water ?? getEntity(world, resume.target);
+    if (target && orderGather(world, grid, unit, target)) return;
   }
 }
