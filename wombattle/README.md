@@ -8,6 +8,13 @@ crew of wombats in a solo time trial. How fast can you open the Big Banana?
 Serve the repository root (for example `python3 -m http.server`) and open
 `/wombattle/`. Add `?seed=42` to replay a particular map.
 
+New here? Choose **Learn to play** before your first order, or open
+`/wombattle/?tutorial&seed=42`. Follow the mint outline through five lessons:
+gather food, train a worker, build a Burrow, save up and advance to Tin. The
+guide then offers tips all the way to opening night. Hide it with the ✕ on the
+tutorial card or toggle it under **?** at any point. This is your actual match:
+no reset, free resources or extra commands.
+
 The controls follow the most common conventions for each device, and share one
 rule: **a tap or click does the obvious thing to what's under it.** With wombats
 selected, that means clicking the map moves them. Press `?` in the game for a
@@ -89,6 +96,8 @@ Dependencies point one way: `ui/` → `render/` → `sim/` ← `data/`. Nothing 
 | `sim/systems/construction.mjs` | Foundations, builders and build time                            |
 | `sim/systems/production.mjs`   | Training queues, housing and rally points                       |
 | `sim/systems/victory.mjs`      | Hold countdown, deliveries and match statistics                 |
+| `ui/tutorial.mjs`              | Choose a lesson from live match state                           |
+| `ui/guide.mjs`                 | Highlight the next control or resource                          |
 | `ui/report.mjs`                | Race plan, medals and finish report                             |
 | `sim/nav.mjs`                  | Paths to a point, or to stand beside something solid            |
 | `data/buildings.mjs`           | Den, Burrow, Stockpile, Garden                                  |
