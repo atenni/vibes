@@ -126,7 +126,8 @@ export function playRecord(record) {
   }
   const world = startMatch(record.settings);
   const byTick = commandsByTick(record.commands);
-  while (world.tick < record.ticks) step(world, byTick.get(world.tick));
+  while (world.winner === null && world.tick < record.ticks)
+    step(world, byTick.get(world.tick));
   return world;
 }
 

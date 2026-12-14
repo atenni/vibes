@@ -411,7 +411,59 @@ function drawCarry(ctx, e) {
   ellipse(ctx, -3, -13, r, r * 0.8, colour);
 }
 
+// A peeled-gold crescent on a pink neon plinth. The bulbs read even when
+// zoomed out, unlike a tiny sign with lettering.
+function banana(ctx, e) {
+  if (!e.done) return foundation(ctx, e, 3, 56);
+  isoBox(ctx, 3, 12, { top: "#522e63", left: "#381e4a", right: "#231939" });
+  for (let i = -6; i <= 6; i++)
+    ellipse(
+      ctx,
+      i * 12,
+      34 - Math.abs(i) * 6,
+      2,
+      2,
+      i % 2 ? "#86fff5" : "#ff87b9",
+    );
+  ellipse(ctx, 0, -9, 44, 15, "#241737");
+  ctx.save();
+  ctx.shadowColor = "#ff67bc";
+  ctx.shadowBlur = 12;
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = "#672b31";
+  ctx.fillStyle = "#ffc128";
+  ctx.beginPath();
+  ctx.moveTo(-61, -45);
+  ctx.bezierCurveTo(-10, -26, 35, -54, 41, -95);
+  ctx.lineTo(54, -92);
+  ctx.bezierCurveTo(67, -17, -23, 18, -61, -45);
+  ctx.fill();
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = "#fff68b";
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(-47, -36);
+  ctx.quadraticCurveTo(20, -20, 44, -79);
+  ctx.stroke();
+  poly(
+    ctx,
+    [
+      [39, -90],
+      [41, -100],
+      [56, -97],
+      [53, -87],
+    ],
+    "#94c759",
+    "#522e38",
+  );
+  ellipse(ctx, -60, -44, 4, 4, "#522e38");
+  ctx.restore();
+  return { w: 160, h: 102 };
+}
+
 const DRAWERS = {
+  banana,
   gum,
   grubLog,
   junk,
@@ -437,6 +489,7 @@ const SHADOW = {
   burrow: 0,
   stockpile: 0,
   garden: 0,
+  banana: 0,
 };
 
 /**

@@ -1,8 +1,7 @@
 # Wombattle
 
-A pocket-sized, mobile-first bush RTS in the spirit of Age of Empires.
-Australian wildlife factions scavenge an abandoned roadside town to build a Big
-Thing, while fire ants spread across the map.
+A pocket-sized, mobile-first bush RTS in the spirit of Age of Empires. Lead a
+crew of wombats in a solo time trial. How fast can you open the Big Banana?
 
 ## Try it
 
@@ -37,14 +36,34 @@ summary.
 The cursor previews what a click will do: a pointer over things you can select,
 a crosshair where a click would send your wombats.
 
-## The economy so far
+## Race to opening night
+
+The clock starts with your first order. Open **🍌 Plan** under the resource bar
+to pause, check costs and advance. The bar shows what's still missing; tap a
+resource at the top to locate a source near your selection or home. Try a
+Stockpile by the billabong instead of hauling every bucket home.
+
+- **Stick → Tin:** spend grubs on more workers now, or save for the upgrade? In
+  Tin each worker carries 15 instead of 10.
+- **Tin → Neon:** construction speed doubles. Select your crew and open the plan
+  to place the Big Banana. With no workers selected, all pitch in.
+- **Opening party:** hold for two minutes. Bank 60 fresh grubs, 60 water or 45
+  shinies during the party to cut 20 seconds per goal. No need to save them up:
+  only deliveries after construction count.
+
+Gold is 12 minutes, silver 16, bronze 20. There's no hard timeout or active
+opponent yet. The report shows cumulative idle worker time (two idle workers for
+a minute count as two minutes), age timings, stock levels sampled every 15
+seconds and total deliveries. Try the same seed to beat your local record
+(stored per map and simulation version) or start a fresh map.
+
+## Economy
 
 Gather grubs, sticks, tin, shinies and water; build Burrows (housing),
-Stockpiles (drop-offs) and Gardens (renewable grubs that cost water); and train
-more wombats at the Den. There's no opponent and no win condition yet: it's a
-sandbox for feeling out the economy. Numbers live in `data/tuning.mjs`,
-`data/buildings.mjs` and `data/factions.mjs`. In the browser console,
-`wombattle.replay()` returns a record that reproduces the current match exactly.
+Stockpiles (drop-offs) and Gardens (replant when harvested); and train more
+wombats at the Den. Numbers live in `data/tuning.mjs`, `data/buildings.mjs` and
+`data/factions.mjs`. In the browser console, `wombattle.replay()` returns a
+record that reproduces the current match exactly.
 
 ## How the code is organised
 
@@ -69,6 +88,8 @@ Dependencies point one way: `ui/` → `render/` → `sim/` ← `data/`. Nothing 
 | `sim/systems/economy.mjs`      | The gather → carry → drop off loop                              |
 | `sim/systems/construction.mjs` | Foundations, builders and build time                            |
 | `sim/systems/production.mjs`   | Training queues, housing and rally points                       |
+| `sim/systems/victory.mjs`      | Hold countdown, deliveries and match statistics                 |
+| `ui/report.mjs`                | Race plan, medals and finish report                             |
 | `sim/nav.mjs`                  | Paths to a point, or to stand beside something solid            |
 | `data/buildings.mjs`           | Den, Burrow, Stockpile, Garden                                  |
 | `ui/hud.mjs`                   | Resource bar and the context panel                              |

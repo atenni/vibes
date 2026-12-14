@@ -30,7 +30,7 @@ import { BUILDINGS } from "../../data/buildings.mjs";
 import { RESOURCE_NODES } from "../../data/resources.mjs";
 import { T } from "../../data/terrain.mjs";
 import {
-  CARRY_CAPACITY,
+  capacity,
   GARDEN_GATHER_TICKS,
   GATHER_TICKS,
   RETARGET_RADIUS,
@@ -268,7 +268,7 @@ export function economySystem(world) {
         }
       }
       if (
-        unit.carried >= CARRY_CAPACITY ||
+        unit.carried >= capacity(world.players[unit.owner].age) ||
         (target.entity && target.entity.amount === 0)
       ) {
         startReturn(world, getGrid(), unit);

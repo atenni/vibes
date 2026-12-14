@@ -22,6 +22,7 @@
 //
 // | type      | fields                     | effect                              |
 // | --------- | -------------------------- | ----------------------------------- |
+// | advance   | age                        | pay for the next age                 |
 // | move      | units, x, y                | walk there                          |
 // | stop      | units                      | stand still                         |
 // | gather    | units, target              | work a node or your garden          |
@@ -35,7 +36,7 @@
 import { BUILDINGS } from "../data/buildings.mjs";
 import { FACTIONS, unitDef } from "../data/factions.mjs";
 import { T, TERRAIN } from "../data/terrain.mjs";
-import { MAX_QUEUE, TILE } from "../data/tuning.mjs";
+import { AGES, MAX_QUEUE, TILE } from "../data/tuning.mjs";
 import { buildGrid, isOpen, nearestOpen } from "./grid.mjs";
 import { pathToPoint } from "./nav.mjs";
 import { canAfford, pay, refund } from "./players.mjs";
@@ -60,7 +61,8 @@ import {
  * @typedef {CommandBase & { type: "train", building: number, kind: string }} TrainCommand
  * @typedef {CommandBase & { type: "cancel", building: number, index: number }} CancelCommand
  * @typedef {CommandBase & { type: "rally", building: number, x: number, y: number, target?: number }} RallyCommand
- * @typedef {MoveCommand | StopCommand | GatherCommand | BuildCommand | RepairCommand | TrainCommand | CancelCommand | RallyCommand} Command
+ * @typedef {CommandBase & { type: "advance", age:number }} AdvanceCommand
+ * @typedef {AdvanceCommand | MoveCommand | StopCommand | GatherCommand | BuildCommand | RepairCommand | TrainCommand | CancelCommand | RallyCommand} Command
  */
 
 /**
@@ -167,6 +169,19 @@ export function placementProblem(world, kind, tx, ty, grid = buildGrid(world)) {
 }
 
 const HANDLERS = {
+  advance: {
+    validate(world, { player, age }) {
+      const p = world.players[player];
+      if (age !== p.age + 1 || !AGES[age]) return "not the next age";
+      return canAfford(p, AGES[age].cost) ? null : "can't afford it";
+    },
+    apply(world, { player, age }) {
+      const p = world.players[player];
+      pay(p, AGES[age].cost);
+      p.age = age;
+      p.stats.ages.push(world.tick + 1);
+    },
+  },
   move: {
     validate(world, command) {
       return (
@@ -229,7 +244,11 @@ const HANDLERS = {
       const units = validateUnits(world, command, { workers: true });
       if (units) return units;
       const player = world.players[command.player];
-      if (!FACTIONS[player.faction].builds.includes(command.kind))
+      const faction = FACTIONS[player.faction];
+      if (command.kind === faction.landmark) {
+        if (player.age !== AGES.length - 1) return "reach Neon first";
+        if (player.landmark) return "already placed";
+      } else if (!faction.builds.includes(command.kind))
         return `can't build ${command.kind}`;
       if (!canAfford(player, BUILDINGS[command.kind].cost))
         return "can't afford it";
@@ -244,6 +263,8 @@ const HANDLERS = {
         tx: command.tx,
         ty: command.ty,
       });
+      if (command.kind === FACTIONS[player.faction].landmark)
+        player.landmark = building.id;
       const grid = buildGrid(world);
       for (const unit of commandedUnits(world, command)) {
         if (!orderBuild(grid, unit, building)) unit.order = null;

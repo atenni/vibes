@@ -9,6 +9,7 @@ import {
 } from "../sim/world.mjs";
 import {
   emptySelection,
+  findSource,
   idleWorkers,
   pruneSelection,
   resolveBox,
@@ -52,6 +53,15 @@ function setup() {
   });
   return { world, mine, mine2, theirs, tree, den, site, garden };
 }
+
+test("resource shortcuts find the closest source, including gardens and water", () => {
+  const { world, mine, tree, garden } = setup();
+  spawnNode(world, { kind: "gum", x: 4000, y: 3000 });
+  assert.equal(findSource(world, 0, "sticks", mine), tree);
+  assert.equal(findSource(world, 0, "grubs", mine), garden);
+  assert.equal(findSource(world, 1, "grubs", mine), null);
+  assert.deepEqual(findSource(world, 0, "water", mine), { x: 4992, y: 4992 });
+});
 
 const tap = (picked, button = "primary", extra = {}) => ({
   picked,
