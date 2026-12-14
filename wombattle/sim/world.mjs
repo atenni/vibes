@@ -25,14 +25,17 @@ import { createRng } from "./rng.mjs";
 
 /** Bump when the shape of the world or the rules change incompatibly, so old
  * saves and replays can be recognised rather than silently misplayed. */
-export const SIM_VERSION = 2;
+export const SIM_VERSION = 3;
 
 /**
  * @typedef {object} Player
  * @property {number} id         Index into world.players; also the owner id.
  * @property {string} faction    Key into FACTIONS.
  * @property {Record<string, number>} resources
- * @property {{ gathered: Record<string, number>, spent: Record<string, number> }} stats
+ * @property {number} age
+ * @property {number} landmark   Entity id or 0.
+ * @property {{start:number, baseline:Record<string,number>} | null} party
+ * @property {{ gathered: Record<string, number>, spent: Record<string, number>, idle:number, ages:number[], history:Record<string,number>[] }} stats
  *   Running totals for the end-of-match report.
  */
 
@@ -112,6 +115,7 @@ export const isBuilding = (e) => e?.type === "building";
  * @typedef {object} World
  * @property {number} version
  * @property {number} tick
+ * @property {number | null} winner
  * @property {import("./rng.mjs").RngState} rng
  * @property {number} nextId
  * @property {{ width: number, height: number, terrain: number[] }} map
@@ -142,6 +146,7 @@ export function createWorld(settings) {
   return {
     version: SIM_VERSION,
     tick: 0,
+    winner: null,
     rng: createRng(settings.seed),
     nextId: 1,
     map: {
@@ -153,7 +158,16 @@ export function createWorld(settings) {
       id,
       faction: p.faction,
       resources: { ...STARTING_RESOURCES },
-      stats: { gathered: zeroes(), spent: zeroes() },
+      age: 0,
+      landmark: 0,
+      party: null,
+      stats: {
+        gathered: zeroes(),
+        spent: zeroes(),
+        idle: 0,
+        ages: [0],
+        history: [{ ...STARTING_RESOURCES }],
+      },
     })),
     entities: [],
   };

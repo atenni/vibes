@@ -19,6 +19,7 @@
 // before, or go idle. Small automations like this are what make an RTS
 // economy feel looked after rather than micromanaged.
 
+import { buildRate } from "../../data/tuning.mjs";
 import { BUILDINGS } from "../../data/buildings.mjs";
 import { TILE } from "../../data/tuning.mjs";
 import { buildGrid, footprintOf, isTouching } from "../grid.mjs";
@@ -85,7 +86,7 @@ export function constructionSystem(world) {
       continue;
     }
     const def = BUILDINGS[building.kind];
-    building.progress++;
+    building.progress += buildRate(world.players[unit.owner].age);
     // HP grows with progress: from 1 at the start to full when done.
     building.hp = Math.max(
       1,

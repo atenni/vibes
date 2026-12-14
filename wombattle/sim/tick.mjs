@@ -18,6 +18,7 @@
 // runs before movement, a unit stepping into range is hit next tick rather
 // than this tick. Whatever the choice, it must never vary.
 
+import { finishTick } from "./systems/victory.mjs";
 import { applyCommand, validateCommand } from "./commands.mjs";
 import { constructionSystem } from "./systems/construction.mjs";
 import { economySystem } from "./systems/economy.mjs";
@@ -51,6 +52,8 @@ export const SYSTEMS = [
  *   Rejected commands, for debugging and UI feedback. They never affect the world.
  */
 export function step(world, commands = []) {
+  if (world.winner !== null)
+    return commands.map((command) => ({ command, reason: "match over" }));
   const rejected = [];
   const ordered = commands.toSorted((a, b) => a.player - b.player);
   for (const command of ordered) {
@@ -64,5 +67,6 @@ export function step(world, commands = []) {
   }
   for (const system of SYSTEMS) system(world);
   world.tick++;
+  finishTick(world);
   return rejected;
 }

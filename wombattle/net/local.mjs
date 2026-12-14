@@ -31,6 +31,11 @@ export function createLocalLink(settings) {
       pending.push(command);
     },
 
+    // Let a new player look around before starting the solo stopwatch.
+    get started() {
+      return pending.length > 0 || log.length > 0;
+    },
+
     /** Commands to run on `tick`. Called once per simulation step. */
     takeTick(tick) {
       if (pending.length === 0) return [];

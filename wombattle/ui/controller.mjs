@@ -45,6 +45,39 @@ import { getEntity, isBuilding, isUnit, terrainAt } from "../sim/world.mjs";
  * @property {number | null} inspect  Something else being looked at.
  */
 
+// Finding a pile of bottle caps on a phone shouldn't be the hard part.
+// Point out the nearest source without changing the selection or giving
+// an order: the player still decides whether the walk is worth it.
+/** @param {import('../sim/world.mjs').World} world
+ * @param {number} player @param {string} resource
+ * @param {{x:number,y:number}} from */
+export function findSource(world, player, resource, from) {
+  let nearest = null;
+  let distance = Infinity;
+  function consider(point) {
+    const d = (point.x - from.x) ** 2 + (point.y - from.y) ** 2;
+    if (d < distance) {
+      nearest = point;
+      distance = d;
+    }
+  }
+  if (resource === "water") {
+    const { terrain, width } = world.map;
+    terrain.forEach((tile, i) => {
+      if (tile === T.water)
+        consider({
+          x: ((i % width) + 0.5) * TILE,
+          y: (Math.floor(i / width) + 0.5) * TILE,
+        });
+    });
+  } else {
+    for (const e of world.entities) {
+      if (gatherInfo(e, player)?.resource === resource) consider(e);
+    }
+  }
+  return nearest;
+}
+
 /** @returns {Selection} */
 export function emptySelection() {
   return { units: [], building: null, inspect: null };

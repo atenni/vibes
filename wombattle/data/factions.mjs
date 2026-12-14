@@ -25,6 +25,7 @@ import { seconds, tilesPerSecond } from "./tuning.mjs";
  * @property {string} name
  * @property {string} worker     Unit kind used for gathering and building.
  * @property {string} home       Building kind each player starts with.
+ * @property {string} landmark
  * @property {string[]} builds   Building kinds its workers can build.
  * @property {Record<string, UnitDef>} units
  */
@@ -34,6 +35,7 @@ export const FACTIONS = {
   wombats: {
     name: "Wombats",
     worker: "wombat",
+    landmark: "banana",
     home: "den",
     builds: ["burrow", "stockpile", "garden", "den"],
     units: {
@@ -54,6 +56,7 @@ export const FACTIONS = {
   binChickens: {
     name: "Bin Chickens",
     worker: "ibis",
+    landmark: "banana",
     home: "den",
     builds: ["burrow", "stockpile", "garden", "den"],
     units: {

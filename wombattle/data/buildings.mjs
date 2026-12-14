@@ -36,6 +36,18 @@ import { RESOURCES, seconds } from "./tuning.mjs";
 
 /** @type {Record<string, BuildingDef>} */
 export const BUILDINGS = {
+  banana: {
+    name: "Big Banana",
+    size: 3,
+    cost: { sticks: 800, tin: 400, shinies: 300, water: 200 },
+    // A whole crew can raise it in under a minute in the Neon Age.
+    buildTicks: seconds(600),
+    hp: 1200,
+    pop: 0,
+    dropoff: [],
+    trains: [],
+    blurb: "Keep it lit until opening night!",
+  },
   den: {
     name: "Den",
     size: 3,

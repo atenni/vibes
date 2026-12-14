@@ -15,7 +15,7 @@
 //                                    ↘ camera / selection (UI only)
 
 import { BUILDINGS } from "./data/buildings.mjs";
-import { unitDef } from "./data/factions.mjs";
+import { FACTIONS, unitDef } from "./data/factions.mjs";
 import { TICKS_PER_SECOND, TILE } from "./data/tuning.mjs";
 import { createLocalLink } from "./net/local.mjs";
 import {
@@ -36,6 +36,7 @@ import { canAfford } from "./sim/players.mjs";
 import { getEntity, isBuilding, isUnit, terrainAt } from "./sim/world.mjs";
 import {
   emptySelection,
+  findSource,
   idleWorkers,
   pruneSelection,
   resolveBox,
@@ -46,6 +47,7 @@ import {
 } from "./ui/controller.mjs";
 import { createGestures } from "./ui/gestures.mjs";
 import { createHud, shortfall } from "./ui/hud.mjs";
+import { createRace } from "./ui/report.mjs";
 import { interpretWheel } from "./ui/wheel.mjs";
 
 const TICK_MS = 1000 / TICKS_PER_SECOND;
@@ -114,6 +116,20 @@ const hud = createHud(
   { resources: $("resources"), panel: $("panel"), notice: $("notice") },
   (action) => panelAction(action),
 );
+
+const race = createRace(world, humanPlayer, seed, {
+  advance: (age) => link.submit({ player: humanPlayer, type: "advance", age }),
+  place: (kind) => {
+    if (!selection.units.length) selectAllUnits();
+    startPlacing(kind);
+  },
+  focus: (site) => {
+    placing = null;
+    lookAt(site);
+  },
+  notice: hud.notice,
+});
+race.update();
 
 function updateHud() {
   hud.update(world, humanPlayer, selection, {
@@ -245,7 +261,8 @@ function confirmPlacing(keepPlacing) {
   const twice = Object.fromEntries(
     Object.entries(cost).map(([r, n]) => [r, n * 2]),
   );
-  if (!(keepPlacing && canAfford(player, twice))) placing = null;
+  const unique = placing.kind === FACTIONS[player.faction].landmark;
+  if (!keepPlacing || unique || !canAfford(player, twice)) placing = null;
 }
 
 // --- input -------------------------------------------------------------------
@@ -580,6 +597,26 @@ function toggleHelp(force) {
       (el.getAttribute("data-device") === "touch") !== usingTouch;
   }
 }
+$("resources").addEventListener("click", (event) => {
+  const key = event.target.closest("[data-find]")?.dataset.find;
+  if (!key) return;
+  const from = getEntity(world, selection.units[0] ?? selection.building) ?? {
+    x: (home.x + 0.5) * TILE,
+    y: (home.y + 0.5) * TILE,
+  };
+  const source = findSource(world, humanPlayer, key, from);
+  if (!source) {
+    hud.notice(
+      key === "grubs" ? "No grubs left — plant a Garden" : `No ${key} left`,
+    );
+    return;
+  }
+  lookAt(source);
+  marker = { x: source.x, y: source.y, at: performance.now() };
+  hud.notice(
+    `Nearest ${key} · ${selection.units.length ? (usingTouch ? "Tap" : "Click") : "Select workers, then choose"} the source to gather`,
+  );
+});
 $("select-all").addEventListener("click", selectAllUnits);
 $("idle").addEventListener("click", nextIdle);
 $("home").addEventListener("click", selectHome);
@@ -593,6 +630,7 @@ $("help-close").addEventListener("click", () => toggleHelp(false));
 // deselects (or closes help), ? shows the controls, backtick toggles debug.
 const held = new Set();
 addEventListener("keydown", (e) => {
+  if (race.open) return;
   const key = e.key.toLowerCase();
   if (
     e.target instanceof HTMLElement &&
@@ -680,16 +718,21 @@ function frame(now) {
   last = now;
   cam.width = canvas.clientWidth;
   cam.height = canvas.clientHeight;
-  keyboardPan(dt);
-  gestures.poll(now);
-  if (!paused) {
+  if (!race.open) {
+    keyboardPan(dt);
+    gestures.poll(now);
+  }
+  if (!paused && !race.open && link.started) {
     accumulator += dt;
     let ticks = 0;
     while (accumulator >= TICK_MS && ticks < MAX_TICKS_PER_FRAME) {
       prev = snapshotPositions();
-      step(world, link.takeTick(world.tick));
+      const rejected = step(world, link.takeTick(world.tick));
+      if (rejected.length) hud.notice(rejected[0].reason);
+      race.update();
       accumulator -= TICK_MS;
       ticks++;
+      if (world.winner !== null) break;
     }
     if (ticks === MAX_TICKS_PER_FRAME) accumulator = 0;
   }
@@ -698,7 +741,7 @@ function frame(now) {
   updateHud();
   renderer.draw(world, cam, {
     time: now,
-    alpha: paused ? 1 : accumulator / TICK_MS,
+    alpha: paused || world.winner !== null ? 1 : accumulator / TICK_MS,
     prev,
     selected: new Set(
       selection.building === null ? selection.units : [selection.building],
@@ -712,7 +755,7 @@ function frame(now) {
     debug,
   });
   minimap.draw(world, cam);
-  requestAnimationFrame(frame);
+  if (world.winner === null) requestAnimationFrame(frame);
 }
 
 // Pause when the page is hidden (phone locked, app switched).

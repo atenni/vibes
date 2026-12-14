@@ -21,7 +21,7 @@ import { BUILD_MENU, BUILDINGS } from "../data/buildings.mjs";
 import { FACTIONS, unitDef } from "../data/factions.mjs";
 import { RESOURCE_NODES } from "../data/resources.mjs";
 import { TERRAIN } from "../data/terrain.mjs";
-import { CARRY_CAPACITY, RESOURCES } from "../data/tuning.mjs";
+import { capacity, RESOURCES } from "../data/tuning.mjs";
 import { canAfford, population } from "../sim/players.mjs";
 import {
   getEntity,
@@ -73,7 +73,7 @@ export function createHud(els, onAction) {
   els.resources.innerHTML =
     RESOURCES.map(
       (r) =>
-        `<span class="res" title="${RESOURCE_NAMES[r]}"><span aria-hidden="true">${ICONS[r]}</span><output data-resource="${r}">0</output></span>`,
+        `<button class="res" data-find="${r}" type="button" title="Find ${RESOURCE_NAMES[r]}"><span aria-hidden="true">${ICONS[r]}</span><output data-resource="${r}">0</output></button>`,
     ).join("") +
     `<span class="res pop" title="Population (wombats / housing)"><span aria-hidden="true">🐾</span><output data-pop>0/0</output></span>`;
   const resourceOutputs = Object.fromEntries(
@@ -345,7 +345,9 @@ const pluralName = (kind) => `${unitDef(kind).name.toLowerCase()}s`;
 /** What a unit is up to, in a few words. */
 export function activity(world, unit) {
   const order = unit.order;
-  const load = unit.carried ? ` (${unit.carried}/${CARRY_CAPACITY})` : "";
+  const load = unit.carried
+    ? ` (${unit.carried}/${capacity(world.players[unit.owner].age)})`
+    : "";
   if (!order)
     return unit.carried
       ? `Idle, carrying ${unit.carried} ${unit.carry}`
