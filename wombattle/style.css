@@ -251,8 +251,71 @@ button.res:hover {
   display: none;
 }
 
+/* The guide sits below the action row, opposite the race plan. Only the
+   close button catches taps so the map stays playable underneath. */
+#learn,
+#lesson {
+  position: fixed;
+  right: calc(var(--safe-r) + 8px);
+  top: calc(var(--safe-t) + 58px);
+  background: #172f2bfa;
+  border: 1px solid #91efc5;
+  color: var(--ink);
+  border-radius: 10px;
+}
+#learn,
+#lesson button {
+  min-height: 44px;
+  padding: 0 14px;
+  font: inherit;
+  cursor: pointer;
+  color: #adffdb;
+  font-weight: 700;
+}
+#lesson:not([hidden]) {
+  display: flex;
+  align-items: center;
+  width: min(380px, 48vw);
+  padding: 7px 0 7px 12px;
+  font-size: 0.83rem;
+  line-height: 1.25;
+  pointer-events: none;
+}
+#lesson strong {
+  display: block;
+  color: #adffdb;
+  margin-bottom: 3px;
+}
+#lesson button {
+  margin-left: auto;
+  background: none;
+  border: 0;
+  min-width: 44px;
+  pointer-events: auto;
+}
+.guided {
+  outline: 3px solid #91ffcb;
+  outline-offset: 1px;
+  box-shadow: 0 0 0 5px #142d25;
+}
+#target {
+  position: fixed;
+  left: -22px;
+  top: -25px;
+  width: 44px;
+  height: 44px;
+  border: 3px solid #91ffcb;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #142d25;
+  pointer-events: none;
+}
+.help #guide-toggle {
+  margin: 0;
+}
 .help {
   position: fixed;
+  z-index: 1;
+  touch-action: pan-y;
   top: 50%;
   left: 50%;
   translate: -50% -50%;
@@ -471,6 +534,14 @@ button.res:hover {
   }
 }
 @media (max-width: 660px) {
+  #learn,
+  #lesson {
+    top: calc(var(--safe-t) + 104px);
+  }
+  #lesson:not([hidden]) {
+    font-size: 0.76rem;
+    width: 45vw;
+  }
   .actions {
     top: calc(var(--safe-t) + 56px);
   }

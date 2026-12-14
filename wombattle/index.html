@@ -66,8 +66,20 @@
     </button>
     <dialog id="score" aria-labelledby="score-title"></dialog>
 
+    <button id="learn" type="button">Learn to play</button>
+    <aside id="lesson" aria-label="Tutorial" hidden>
+      <div aria-live="polite" aria-atomic="true">
+        <strong></strong><span></span>
+      </div>
+      <button type="button" aria-label="Hide tutorial" title="Hide tutorial">
+        ✕
+      </button>
+    </aside>
+    <div id="target" hidden></div>
+
     <section id="help" class="help" aria-labelledby="help-title" hidden>
       <h2 id="help-title">Controls</h2>
+      <button id="guide-toggle" type="button">Learn to play</button>
       <p>
         Open 🍌 under your resources to pause, see costs, advance ages and build
         the Big Banana. Beat the clock for a medal.

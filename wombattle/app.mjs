@@ -46,6 +46,7 @@ import {
   tapIntent,
 } from "./ui/controller.mjs";
 import { createGestures } from "./ui/gestures.mjs";
+import { createGuide } from "./ui/guide.mjs";
 import { createHud, shortfall } from "./ui/hud.mjs";
 import { createRace } from "./ui/report.mjs";
 import { interpretWheel } from "./ui/wheel.mjs";
@@ -130,6 +131,9 @@ const race = createRace(world, humanPlayer, seed, {
   notice: hud.notice,
 });
 race.update();
+const guide = createGuide(world, humanPlayer, cam, params.has("tutorial"), () =>
+  toggleHelp(false),
+);
 
 function updateHud() {
   hud.update(world, humanPlayer, selection, {
@@ -150,6 +154,7 @@ function updateHud() {
   idleButton.hidden = idle === 0;
   const label = `Idle ${idle}`;
   if (idleButton.textContent !== label) idleButton.textContent = label;
+  guide.update(selection, placing, usingTouch);
 }
 
 /** Buttons in the context panel. */
@@ -612,6 +617,7 @@ $("resources").addEventListener("click", (event) => {
     return;
   }
   lookAt(source);
+  guide.pointTo(key, source);
   marker = { x: source.x, y: source.y, at: performance.now() };
   hud.notice(
     `Nearest ${key} · ${selection.units.length ? (usingTouch ? "Tap" : "Click") : "Select workers, then choose"} the source to gather`,

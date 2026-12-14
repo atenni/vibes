@@ -30,7 +30,7 @@ import {
 
 /** Workers each player starts with, beside their home building. As in AoE:
  * three workers and a town centre is the classic opening. */
-const STARTING_WORKERS = 3;
+export const STARTING_WORKERS = 3;
 
 /**
  * @typedef {object} MatchRecord
