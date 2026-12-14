@@ -4,10 +4,6 @@ A pocket-sized, mobile-first bush RTS in the spirit of Age of Empires.
 Australian wildlife factions scavenge an abandoned roadside town to build a Big
 Thing, while fire ants spread across the map.
 
-**Status: draft.** The page is deployed but hidden from the homepage by
-`<meta name="robots" content="noindex">`. Open `/wombattle/` directly to test.
-Remove that tag to publish.
-
 ## Try it
 
 Serve the repository root (for example `python3 -m http.server`) and open
